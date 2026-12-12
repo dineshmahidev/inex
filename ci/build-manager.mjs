@@ -302,8 +302,19 @@ const server = http.createServer(async (req, res) => {
       return json(res, {
         name: 'Build Manager', short_name: 'Builds', start_url: '/',
         display: 'standalone', background_color: '#0d1117', theme_color: '#0d1117',
-        icons: [],
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        ],
       });
+    }
+    const icons = { '/icon-192.png': 'icon-192.png', '/icon-512.png': 'icon-512.png' };
+    if (icons[url.pathname]) {
+      const f = path.join(MANAGER_CI, icons[url.pathname]);
+      if (fs.existsSync(f)) {
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+        return fs.createReadStream(f).pipe(res);
+      }
     }
     if (url.pathname === '/api/state') return json(res, snapshot());
     if (url.pathname === '/apk' && req.method === 'GET') return serveApk(res, url);
