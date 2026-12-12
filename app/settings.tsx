@@ -2,6 +2,7 @@ import { useDatabase } from "@/hooks/useDatabase";
 import { useLanguage } from "@/context/LanguageContext";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
+import { requestPersistentFolder, getPersistentDirUri } from "@/utils/persistentStorage";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { checkForUpdates, openStoreLink, CURRENT_VERSION } from "@/utils/updates";
@@ -75,6 +76,19 @@ export default function SettingsScreen() {
   const handleSaveName = () => {
     setSettings({ ...settings, userName: userName });
     setIsEditingName(false);
+  };
+
+  const handleSetPersistentFolder = async () => {
+    try {
+      const uri = await requestPersistentFolder();
+      if (uri) {
+        Alert.alert("Success", "Persistent backup folder set. Your data will now be mirrored there and survive app uninstall.");
+      } else {
+        Alert.alert("Cancelled", "No folder was selected.");
+      }
+    } catch (e) {
+      Alert.alert("Error", "Could not set persistent folder.");
+    }
   };
 
   const handleExport = async () => {
@@ -328,6 +342,24 @@ export default function SettingsScreen() {
                 </View>
                 <Text style={[styles.settingLabel, { color: Colors.text }]}>
                   {t.importJson}
+                </Text>
+              </View>
+              <ChevronRight size={18} color={Colors.textMuted} />
+            </TouchableOpacity>
+
+            <View
+              style={[styles.divider, { backgroundColor: Colors.border }]}
+            />
+
+            <TouchableOpacity style={styles.settingItem} onPress={handleSetPersistentFolder}>
+              <View style={styles.settingLeft}>
+                <View
+                  style={[styles.iconBox, { backgroundColor: "#8B5CF615" }]}
+                >
+                  <Text style={{ fontSize: 18 }}>📁</Text>
+                </View>
+                <Text style={[styles.settingLabel, { color: Colors.text }]}>
+                  Set Persistent Backup Folder
                 </Text>
               </View>
               <ChevronRight size={18} color={Colors.textMuted} />

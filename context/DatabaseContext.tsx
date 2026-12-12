@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Notifications from 'expo-notifications';
 import { parseFinancialText } from '@/utils/billParser';
+import { readPersistentBackup, writePersistentBackup, clearPersistentBackup } from '@/utils/persistentStorage';
 
 const KEYS = {
   DATA: '@smart_data_v4',
@@ -242,6 +243,18 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         loadedSet = { ...(safetyData.settings || {}), ...loadedSet };
       }
 
+      // Also recover from persistent (uninstall-surviving) folder if available
+      const persistentData = await readPersistentBackup();
+      if (persistentData) {
+        loadedTx = mergeLists(loadedTx, persistentData.transactions || []);
+        loadedRem = mergeLists(loadedRem, persistentData.reminders || []);
+        loadedNote = mergeLists(loadedNote, persistentData.notes || []);
+        loadedTodo = mergeLists(loadedTodo, persistentData.todos || []);
+        loadedHabit = mergeLists(loadedHabit, persistentData.habits || []);
+        loadedVoice = mergeLists(loadedVoice, persistentData.voiceNotes || []);
+        loadedSet = { ...(persistentData.settings || {}), ...loadedSet };
+      }
+
       // 3. Scan and merge legacy keys in order (for app upgrade migrations)
       // Legacy Transactions
       const legacyTxKeys = ['@smart_data_v3', '@smart_data_v2', '@smart_data_v1', 'transactions'];
@@ -388,6 +401,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       const backup = { transactions, categories, reminders, settings, notes, todos, habits, voiceNotes };
       const fileUri = `${FileSystem.documentDirectory}tracksy_safety_backup.json`;
       await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(backup));
+      // Also mirror to persistent folder (survives uninstall) when configured
+      await writePersistentBackup(backup);
     } catch (e) {
       console.error("Safety backup failed:", e);
     }
@@ -645,6 +660,11 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       await FileSystem.deleteAsync(fileUri, { idempotent: true });
     } catch (e) {
       console.log("Failed to clear safety backup file:", e);
+    }
+    try {
+      await clearPersistentBackup();
+    } catch (e) {
+      console.log("Failed to clear persistent backup file:", e);
     }
     
     // 3. Clear react state
