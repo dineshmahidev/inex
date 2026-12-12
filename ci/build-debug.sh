@@ -9,6 +9,7 @@ cd "$ROOT" || exit 1
 # Build environment (non-interactive shells don't source .bashrc)
 export JAVA_HOME=/usr/lib/jvm/jdk-17.0.21.1+2
 export ANDROID_HOME="$HOME/Android/Sdk"
+export GRADLE_USER_HOME=/opt/gradle-home
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 
 LOG_DIR="$ROOT/ci/logs"
@@ -52,7 +53,10 @@ printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
 
 step "3/4" "Gradle assembleDebug"
 set_status running "Gradle assembleDebug" "" ""
-if ! (cd android && ./gradlew assembleDebug --no-daemon) >> "$LOG" 2>&1; then
+# arm64-only: 4-ABI native builds exploded node_modules to 12G and filled /data
+if ! (cd android && ./gradlew assembleDebug --no-daemon \
+      -PreactNativeArchitectures=arm64-v8a \
+      -Porg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m") >> "$LOG" 2>&1; then
   set_status failed "Gradle assembleDebug failed" "" "gradle build failed — see log"
   exit 1
 fi

@@ -43,12 +43,14 @@ async function tailLog(lines = 60) {
 async function systemInfo() {
   const run = (cmd) =>
     new Promise((res) => exec(cmd, (e, out) => res(e ? "" : out.trim())));
-  const [disk, mem, up] = await Promise.all([
+  const [disk, diskData, mem, up] = await Promise.all([
     run("df -h / | tail -1"),
+    run("df -h /data | tail -1"),
     run("free -h | awk '/^Mem:/{print $3\" used / \"$2\" total\"}'"),
     run("uptime -p"),
   ]);
-  return { disk, mem, up };
+  const freeOf = (line) => (line.split(/\s+/)[3] || "?") + " free";
+  return { disk: `/ ${freeOf(disk)} · /data ${freeOf(diskData)}`, mem, up };
 }
 
 async function apkInfo() {
@@ -208,7 +210,7 @@ async function refresh() {
     document.getElementById('phase').textContent = s.phase;
     document.getElementById('bar').style.display = s.running ? 'block' : 'none';
     document.getElementById('log').textContent = s.log;
-    document.getElementById('disk').textContent = s.sys.disk.split(/\\s+/).slice(-3).join(' · ');
+    document.getElementById('disk').textContent = s.sys.disk;
     document.getElementById('mem').textContent = s.sys.mem;
     document.getElementById('up').textContent = s.sys.up;
     const h = Math.floor(s.serverUptimeSec/3600), m = Math.floor((s.serverUptimeSec%3600)/60);
