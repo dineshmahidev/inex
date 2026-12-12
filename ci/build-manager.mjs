@@ -5,6 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 
 const PORT = 3210;
@@ -15,6 +16,7 @@ const EXTRA_REPOS_DIR = path.join(HOME, 'build-repos');
 const MAX_REPOS = 3;
 const UI_FILE = path.join(MANAGER_CI, 'ui.html');
 const TOKEN_FILE = path.join(MANAGER_CI, 'github.token');
+const AUTH_FILE = path.join(MANAGER_CI, 'auth.json');
 const RUN_BUILD = path.join(MANAGER_CI, 'run-build.sh');
 const WORKFLOWS = ['debug', 'release', 'clean'];
 
@@ -258,6 +260,30 @@ function startGhPoll(or, token) {
   }, 5000);
 }
 
+// ---------- login (HTTP Basic Auth) ----------
+function loadAuth() {
+  try { return JSON.parse(fs.readFileSync(AUTH_FILE, 'utf8')); }
+  catch { return null; }
+}
+function safeEq(a, b) {
+  try {
+    const ba = Buffer.from(String(a)), bb = Buffer.from(String(b));
+    return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+  } catch { return false; }
+}
+function checkAuth(req) {
+  const A = loadAuth();
+  if (!A || !A.user || !A.pass) return false;
+  const h = req.headers.authorization || '';
+  if (!h.startsWith('Basic ')) return false;
+  try {
+    const raw = Buffer.from(h.slice(6), 'base64').toString('utf8');
+    const i = raw.indexOf(':');
+    if (i < 0) return false;
+    return safeEq(raw.slice(0, i), A.user) && safeEq(raw.slice(i + 1), A.pass);
+  } catch { return false; }
+}
+
 // ---------- http ----------
 function json(res, obj, code = 200) {
   const b = JSON.stringify(obj);
@@ -290,9 +316,32 @@ function serveApk(res, url) {
   });
   fs.createReadStream(f).pipe(res);
 }
+function serveAab(res, url) {
+  const repoId = url.searchParams.get('repo');
+  const repo = repos.find(r => r.id === repoId);
+  if (!repo) return json(res, { error: 'repo not found' }, 404);
+  let st;
+  try { st = JSON.parse(fs.readFileSync(statusFileFor(repo.id), 'utf8')); }
+  catch { return json(res, { error: 'no build yet' }, 404); }
+  const f = st.aab;
+  if (!f || !fs.existsSync(f)) return json(res, { error: 'AAB not built yet - run the Release workflow' }, 404);
+  res.writeHead(200, {
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': `attachment; filename="${repo.id}-release.aab"`,
+    'Content-Length': fs.statSync(f).size,
+  });
+  fs.createReadStream(f).pipe(res);
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (!checkAuth(req)) {
+    res.writeHead(401, {
+      'WWW-Authenticate': 'Basic realm="Build Manager", charset="UTF-8"',
+      'Cache-Control': 'no-cache',
+    });
+    return res.end('Login required');
+  }
   try {
     if (req.method === 'GET' && url.pathname === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -318,6 +367,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/state') return json(res, snapshot());
     if (url.pathname === '/apk' && req.method === 'GET') return serveApk(res, url);
+    if (url.pathname === '/aab' && req.method === 'GET') return serveAab(res, url);
 
     if (req.method === 'POST' && url.pathname === '/api/repos') {
       const b = await readBody(req);

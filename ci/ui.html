@@ -100,7 +100,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="dl">
     <a id="dlDebug" class="off" href="#">&#11015;&#65039; Debug APK</a>
     <a id="dlRelease" class="off" href="#">&#11015;&#65039; Release APK</a>
+    <a id="dlAab" class="off" href="#">&#128230; AAB (Play Store)</a>
     <a id="dlFast" class="off" href="#" target="_blank" rel="noopener">&#9889; Fast download</a>
+    <a id="dlFastAab" class="off" href="#" target="_blank" rel="noopener">&#9889; Fast AAB</a>
   </div>
   <div class="err-msg" id="runErr"></div>
   <div class="ok-msg" id="runOk"></div>
@@ -214,6 +216,16 @@ function render() {
     dlFast.href = fast.url;
     dlFast.innerHTML = '&#9889; Fast ' + fast.type + ' download (filebin)';
   } else { dlFast.className = 'off'; dlFast.href = '#'; }
+
+  // AAB (Play Store bundle) links
+  setDl('dlAab', stt?.aab, `/aab?repo=${encodeURIComponent(stt?.repo || sel || '')}`);
+  const fastAab = stt?.fastAab;
+  const dlFastAab = $('dlFastAab');
+  if (fastAab?.url) {
+    dlFastAab.className = 'on';
+    dlFastAab.href = fastAab.url;
+    dlFastAab.innerHTML = '&#9889; Fast AAB download (filebin)';
+  } else { dlFastAab.className = 'off'; dlFastAab.href = '#'; }
 
   // github build badge
   const g = S.githubBuild;

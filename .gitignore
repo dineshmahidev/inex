@@ -47,3 +47,8 @@ ci/logs/
 ci/repos.json
 ci/github.token
 ci/keystore.env
+ci/auth.json
+ci/.skey
+ci/keystore.env.enc
+ci/google-services.json.enc
+ci/release.keystore
