@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="theme-color" content="#0d1117"/>
+<link rel="manifest" href="/manifest.json"/>
+<title>Build Manager</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--border:#30363d;--txt:#e6edf3;--sub:#8b949e;--acc:#2f81f7;--ok:#3fb950;--err:#f85149;--warn:#d29922}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:Segoe UI,system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px}
+h1{font-size:18px;margin:0}
+.stats{font-size:12px;color:var(--sub);display:flex;gap:14px;flex-wrap:wrap}
+main{max-width:1000px;margin:0 auto;padding:16px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--sub);margin:0 0 10px}
+.repo-form{display:flex;gap:8px}
+input,button{font-size:14px;border-radius:8px;border:1px solid var(--border);background:#0d1117;color:var(--txt);padding:9px 12px}
+input{flex:1;min-width:0}
+button{cursor:pointer;background:#21262d;font-weight:600}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{border:1px solid var(--border);border-radius:20px;padding:6px 12px;display:flex;gap:8px;align-items:center;cursor:pointer;font-size:13px}
+.chip.active{border-color:var(--acc);background:#1f6feb22;color:#58a6ff}
+.chip .x{color:var(--sub);cursor:pointer;padding:0 2px}
+.chip .x:hover{color:var(--err)}
+.wf-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:640px){.wf-row{grid-template-columns:1fr}}
+.wf{border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;cursor:pointer;transition:.15s;user-select:none}
+.wf small{display:block;color:var(--sub);margin-top:4px;font-size:11px}
+.wf.active{border-color:var(--acc);background:#1f6feb22}
+.wf .ic{font-size:22px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#runBtn{background:#238636;border-color:#2ea043;font-size:15px;padding:11px 22px}
+#runBtn:hover:not(:disabled){background:#2ea043;border-color:#3fb950}
+.dl{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.dl a{font-size:13px;padding:7px 12px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--txt)}
+.dl a.on{border-color:#2ea043;color:#3fb950}
+.dl a.off{opacity:.4;pointer-events:none}
+.bar{height:10px;background:#21262d;border-radius:6px;overflow:hidden}
+.bar>div{height:100%;width:0;background:linear-gradient(90deg,#1f6feb,#3fb950);transition:width .6s}
+.stage{font-size:13px;margin-top:8px;color:var(--sub)}
+.term{background:#010409;border:1px solid var(--border);border-radius:8px;height:340px;overflow:auto;padding:10px;font:12px/1.5 Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.termhead{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-bottom:8px;gap:8px;flex-wrap:wrap}
+.badge{font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid var(--border);display:inline-block}
+.badge.ok{color:var(--ok);border-color:var(--ok)}
+.badge.err{color:var(--err);border-color:var(--err)}
+.badge.run{color:var(--acc);border-color:var(--acc);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.5}}
+.ghrow{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.ghrow input{max-width:340px}
+.hint{font-size:11px;color:var(--sub);margin-top:6px}
+.err-msg{color:var(--err);font-size:13px;margin-top:8px}
+.ok-msg{color:var(--ok);font-size:13px;margin-top:8px}
+.sep{color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+ <h1>&#128230; Build Manager</h1>
+ <div class="stats" id="stats">connecting&hellip;</div>
+</header>
+<main>
+
+ <section class="card">
+  <h2>Repos <span id="repoCount"></span></h2>
+  <form class="repo-form" id="repoForm">
+    <input id="repoUrl" placeholder="https://github.com/owner/repo   (max 3 repos)" autocomplete="off"/>
+    <button id="connectBtn" type="submit">&#65291; Connect</button>
+  </form>
+  <div class="chips" id="chips"></div>
+  <div class="err-msg" id="cloneErr"></div>
+ </section>
+
+ <section class="card">
+  <h2>Workflow</h2>
+  <div class="wf-row">
+    <div class="wf active" data-wf="debug"><div class="ic">&#9881;&#65039;</div>Debug<small>Fast &middot; installable APK</small></div>
+    <div class="wf" data-wf="release"><div class="ic">&#128640;</div>Release<small>Release + Debug APKs</small></div>
+    <div class="wf" data-wf="clean"><div class="ic">&#129529;</div>Clean<small>Wipe caches &middot; fresh build</small></div>
+  </div>
+  <div class="hint">Release APK is unsigned unless <code>ci/keystore.env</code> exists. Caches are kept between builds &rarr; next build is fast.</div>
+ </section>
+
+ <section class="card">
+  <h2>Run</h2>
+  <div class="actions">
+    <button id="runBtn">&#9654; RUN BUILD</button>
+    <button id="ghBtn">&#9889; GitHub Actions</button>
+    <span id="selInfo" class="hint"></span>
+  </div>
+  <div class="ghrow" id="tokenRow" style="display:none">
+    <input id="tokenInput" type="password" placeholder="GitHub PAT (repo scope) - one time setup"/>
+    <button id="tokenBtn">Save token</button>
+    <span class="hint">enables &#9889; cloud builds</span>
+  </div>
+  <div class="dl">
+    <a id="dlDebug" class="off" href="#">&#11015;&#65039; Debug APK</a>
+    <a id="dlRelease" class="off" href="#">&#11015;&#65039; Release APK</a>
+    <a id="dlFast" class="off" href="#" target="_blank" rel="noopener">&#9889; Fast download</a>
+  </div>
+  <div class="err-msg" id="runErr"></div>
+  <div class="ok-msg" id="runOk"></div>
+ </section>
+
+ <section class="card">
+  <h2>Progress</h2>
+  <div class="bar"><div id="bar"></div></div>
+  <div class="stage" id="stage">Idle &mdash; pick a repo &amp; workflow, then RUN</div>
+ </section>
+
+ <section class="card">
+  <div class="termhead"><span>&#128225; Live log</span><span id="meta"></span></div>
+  <div class="term" id="term">waiting for build&hellip;</div>
+ </section>
+
+</main>
+<script>
+let S = null;
+let wf = 'debug';
+let sel = localStorage.getItem('selRepo') || null;
+let lastLog = '';
+let msgTimer = null;
+
+const $ = id => document.getElementById(id);
+
+async function api(p, opts) {
+  const r = await fetch(p, opts);
+  return r.json();
+}
+function showMsg(el, text, ms = 6000) {
+  $(el).textContent = text;
+  clearTimeout(msgTimer);
+  if (text) msgTimer = setTimeout(() => { $(el).textContent = ''; }, ms);
+}
+
+async function tick() {
+  try {
+    S = await api('/api/state');
+    render();
+  } catch (e) {
+    $('stats').textContent = 'server offline';
+  }
+}
+
+function fmtDur(sec) {
+  if (sec == null) return '';
+  if (sec < 60) return sec + 's';
+  return Math.floor(sec / 60) + 'm ' + (sec % 60) + 's';
+}
+
+function render() {
+  const st = S.stats || {};
+  const d = st.data, r = st.root;
+  $('stats').innerHTML =
+    (d ? `/data <b>${d.avail}</b> (${d.pct}) <span class="sep">&bull;</span> ` : '') +
+    (r ? `/ <b>${r.avail}</b> (${r.pct}) <span class="sep">&bull;</span> ` : '') +
+    `load ${st.load} <span class="sep">&bull;</span> mem ${st.memFree}G/${st.memTotal}G <span class="sep">&bull;</span> up ${st.upH}h`;
+
+  // repos
+  const repos = S.repos || [];
+  if (!sel || !repos.some(x => x.id === sel)) sel = repos[0] ? repos[0].id : null;
+  localStorage.setItem('selRepo', sel || '');
+  const max = S.maxRepos || 3;
+  $('repoCount').textContent = `${repos.length}/${max}`;
+  $('chips').innerHTML = repos.map(x =>
+    `<div class="chip ${x.id === sel ? 'active' : ''}" data-id="${x.id}">` +
+    `${x.name}${x.id === sel ? ' &#9679;' : ''}` +
+    `<span class="x" data-del="${x.id}">&#10005;</span></div>`
+  ).join('') +
+  (S.cloning ? `<div class="chip">&#8987; cloning ${S.cloning.name}&hellip;</div>` : '');
+
+  $('cloneErr').textContent = S.cloneError || '';
+  $('connectBtn').disabled = !!S.cloning || repos.length >= max;
+  $('repoUrl').disabled = !!S.cloning;
+
+  // workflow cards
+  document.querySelectorAll('.wf').forEach(el =>
+    el.classList.toggle('active', el.dataset.wf === wf));
+
+  // run
+  const busy = !!S.building || !!S.cloning;
+  $('runBtn').disabled = busy || !sel;
+  $('ghBtn').disabled = busy || !sel;
+  $('selInfo').textContent = sel ? `repo: ${sel} &nbsp; workflow: ${wf}` : 'no repo selected';
+  if (!S.hasToken) $('tokenRow').style.display = 'flex';
+
+  // progress
+  const stt = S.status;
+  if (S.building) {
+    $('bar').style.width = (stt?.percent || 5) + '%';
+    $('stage').innerHTML = `<span class="badge run">RUNNING</span> <b>${stt?.stage || 'starting&hellip;'}</b> (${stt?.percent || 0}%) &mdash; ${S.building.repoId} / ${S.building.workflow}`;
+  } else if (stt) {
+    const cls = stt.state === 'success' ? 'ok' : stt.state === 'failed' ? 'err' : 'run';
+    $('bar').style.width = (stt.percent || 0) + '%';
+    $('stage').innerHTML = `<span class="badge ${cls}">${stt.state.toUpperCase()}</span> <b>${stt.stage}</b> (${stt.percent}%) &mdash; ${stt.repo} / ${stt.workflow}` +
+      (stt.durationSec != null && stt.state !== 'running' ? ` &mdash; ${fmtDur(stt.durationSec)}` : '');
+  } else {
+    $('bar').style.width = '0%';
+    $('stage').textContent = 'Idle \u2014 pick a repo & workflow, then RUN';
+  }
+
+  // downloads
+  const apks = stt?.apks || {};
+  setDl('dlDebug', apks.debug, `/apk?repo=${encodeURIComponent(stt?.repo || sel || '')}&type=debug`);
+  setDl('dlRelease', apks.release, `/apk?repo=${encodeURIComponent(stt?.repo || sel || '')}&type=release`);
+  const fast = stt?.fast;
+  const dlFast = $('dlFast');
+  if (fast?.url) {
+    dlFast.className = 'on';
+    dlFast.href = fast.url;
+    dlFast.innerHTML = '&#9889; Fast ' + fast.type + ' download (filebin)';
+  } else { dlFast.className = 'off'; dlFast.href = '#'; }
+
+  // github build badge
+  const g = S.githubBuild;
+  if (g) {
+    const cls = g.status === 'completed' ? (g.conclusion === 'success' ? 'ok' : 'err') : 'run';
+    const label = g.status === 'completed' ? g.conclusion : g.status;
+    $('meta').innerHTML = `GitHub: <a href="${g.htmlUrl}" target="_blank" rel="noopener" style="color:inherit"><span class="badge ${cls}">${label} &#8599;</span></a>`;
+  }
+
+  // log
+  const tail = S.logTail || '';
+  if (tail !== lastLog) {
+    const term = $('term');
+    const atBottom = term.scrollTop + term.clientHeight >= term.scrollHeight - 40;
+    term.textContent = tail || 'waiting for build\u2026';
+    lastLog = tail;
+    if (atBottom || S.building) term.scrollTop = term.scrollHeight;
+  }
+}
+
+function setDl(id, path, href) {
+  const a = $(id);
+  if (path) { a.className = 'on'; a.href = href; }
+  else { a.className = 'off'; a.href = '#'; }
+}
+
+// events
+document.querySelectorAll('.wf').forEach(el => el.addEventListener('click', () => {
+  wf = el.dataset.wf; render();
+}));
+
+$('chips').addEventListener('click', async e => {
+  const del = e.target.dataset.del;
+  if (del) {
+    if (!confirm(`Disconnect repo "${del}"? (files stay on server)`)) return;
+    const r = await api('/api/repos?id=' + encodeURIComponent(del), { method: 'DELETE' });
+    if (r.error) showMsg('cloneErr', r.error);
+    if (sel === del) sel = null;
+    await tick();
+    return;
+  }
+  const chip = e.target.closest('.chip');
+  if (chip?.dataset.id) { sel = chip.dataset.id; render(); }
+});
+
+$('repoForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const url = $('repoUrl').value.trim();
+  if (!url) return;
+  $('repoUrl').value = '';
+  const r = await api('/api/repos', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  if (r.error) showMsg('cloneErr', r.error);
+  if (r.name) sel = r.name;
+  await tick();
+});
+
+$('runBtn').addEventListener('click', async () => {
+  showMsg('runErr', ''); showMsg('runOk', '');
+  const r = await api('/api/build', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ repoId: sel, workflow: wf }),
+  });
+  if (r.error) showMsg('runErr', r.error);
+  else showMsg('runOk', 'Build started \u2713');
+  await tick();
+});
+
+$('ghBtn').addEventListener('click', async () => {
+  showMsg('runErr', ''); showMsg('runOk', '');
+  if (!S.hasToken) { $('tokenRow').style.display = 'flex'; $('tokenInput').focus(); return; }
+  const r = await api('/api/ghbuild', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ repoId: sel, type: wf }),
+  });
+  if (r.error) showMsg('runErr', r.error);
+  else showMsg('runOk', 'Dispatched to GitHub Actions \u2713 (watch badge above)');
+  await tick();
+});
+
+$('tokenBtn').addEventListener('click', async () => {
+  const t = $('tokenInput').value.trim();
+  if (!t) return;
+  const r = await api('/api/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: t }),
+  });
+  if (r.error) showMsg('runErr', r.error);
+  else { $('tokenInput').value = ''; showMsg('runOk', 'Token saved \u2713'); }
+  await tick();
+});
+
+tick();
+setInterval(tick, 1200);
+</script>
+</body>
+</html>

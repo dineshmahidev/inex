@@ -44,3 +44,6 @@ app-example
 
 # local build dashboard artifacts
 ci/logs/
+ci/repos.json
+ci/github.token
+ci/keystore.env
