@@ -76,7 +76,7 @@ export interface Todo {
   category: string;
   starred: boolean;
   completed: boolean;
-  date: string;
+  date?: string;
   time?: string;
   reminderDate?: string;
 }

@@ -136,7 +136,7 @@ const TIER_ICONS = [Wallet, TrendingDown, TrendingUp, Sparkles];
 export default function ChatScreen() {
   const { settings, transactions } = useDatabase();
   const router = useRouter();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<any>(null);
 
   const [lang, setLang] = useState<'en' | 'ta'>('en');
   const [step, setStep] = useState(-1);

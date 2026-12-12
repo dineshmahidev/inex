@@ -292,7 +292,7 @@ export default function HabitDetailScreen() {
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerSessionCompleted, setTimerSessionCompleted] = useState(false);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const playTimerSound = async () => {
     try {
@@ -383,7 +383,7 @@ export default function HabitDetailScreen() {
     await AsyncStorage.removeItem(`timer_state_${habit.id}`);
   };
 
-  const viewShotRef = useRef<ViewShot>(null);
+  const viewShotRef = useRef<any>(null);
 
   const captureAndShare = async () => {
     try {

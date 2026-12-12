@@ -48,7 +48,7 @@ const CAT_COLOR: Record<string, string> = {
 interface Todo {
   id: string;
   text: string;
-  date: string;
+  date?: string;
   time?: string;
   category: string;
   starred: boolean;

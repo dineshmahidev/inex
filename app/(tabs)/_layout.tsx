@@ -161,17 +161,8 @@ function FabButton({ Colors, insets, router }: { Colors: any; insets: any; route
 }
 
 // ─── Custom Tab Bar ───────────────────────────────────────────────────────────
-function CustomTabBar({
-  state,
-  navigation,
-  Colors,
-  insets,
-}: {
-  state: any;
-  navigation: any;
-  Colors: any;
-  insets: any;
-}) {
+function CustomTabBar(props: any) {
+  const { state, navigation, Colors, insets, navigateToTab } = props;
   const translateY = useRef(new Animated.Value(100)).current;
 
   useEffect(() => {
@@ -217,13 +208,17 @@ function CustomTabBar({
             Colors={Colors}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              const event = navigation.emit({
+              const event = navigation?.emit?.({
                 type: "tabPress",
                 target: state.routes[routeIndex]?.key,
                 canPreventDefault: true,
-              });
+              }) ?? { defaultPrevented: false };
               if (!event.defaultPrevented) {
-                navigation.navigate(state.routes[routeIndex]?.name);
+                if (navigation) {
+                  navigation.navigate(state.routes[routeIndex]?.name);
+                } else if (navigateToTab) {
+                  navigateToTab(state.routes[routeIndex]?.key);
+                }
               }
             }}
           />

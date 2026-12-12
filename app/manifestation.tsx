@@ -206,7 +206,7 @@ export default function ManifestationScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <StatusBar backgroundColor="#FAFAFA" barStyle="dark-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* ── HEADER ── */}
       <View style={styles.header}>

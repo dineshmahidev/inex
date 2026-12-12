@@ -1294,7 +1294,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   celebrationSparkles: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: -1,
   },
   sparkleEmoji: { position: "absolute", top: 80, left: 40, fontSize: 28, opacity: 0.8 },

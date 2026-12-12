@@ -5,18 +5,8 @@
     "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/tracksy_logo.png",
-    "notification": {
-      "icon": "./assets/splash_logo.png",
-      "color": "#fcd002"
-    },
     "scheme": "flowledger",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash_logo.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.dineshmahidev.tracksy"
@@ -25,19 +15,11 @@
       "package": "com.dineshmahidev.tracksy",
       "versionCode": 9,
       "allowBackup": true,
-      "splash": {
-        "image": "./assets/splash_logo.png",
-        "resizeMode": "contain",
-        "backgroundColor": "#ffffff"
-      },
       "adaptiveIcon": {
         "backgroundColor": "#fcd002",
         "foregroundImage": "./assets/tracksy_logo.png",
         "backgroundImage": "./assets/tracksy_logo.png",
         "monochromeImage": "./assets/tracksy_logo.png"
-      },
-      "config": {
-        "googleMobileAdsAppId": "ca-app-pub-2141805169615611~2090173992"
       },
       "permissions": [
         "SCHEDULE_EXACT_ALARM",

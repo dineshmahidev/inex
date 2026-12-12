@@ -107,7 +107,7 @@ export default function AnimatedSplash({ ready, onFinish, color = '#F472B6' }: P
 
   return (
     <Animated.View style={[styles.container, { opacity: containerOpacity, backgroundColor: '#FFFFFF' }]}>
-      <StatusBar backgroundColor="transparent" style="dark" translucent={true} />
+      <StatusBar style="dark" />
       
       <Animated.View style={{ 
         position: 'absolute',
@@ -174,7 +174,7 @@ export default function AnimatedSplash({ ready, onFinish, color = '#F472B6' }: P
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 99999,

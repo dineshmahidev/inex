@@ -146,7 +146,7 @@ function AppContent() {
         <Stack.Screen name="manifestation" />
         <Stack.Screen name="notification-center" />
       </Stack>
-      <StatusBar backgroundColor="transparent" style="dark" translucent={true} />
+      <StatusBar style="dark" />
     </ThemeProvider>
   );
 }

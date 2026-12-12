@@ -46,8 +46,8 @@ export default function ProgressScreen() {
   const [activeTab, setActiveTab] = useState<"Overview" | "Calendar" | "Stats">("Overview");
   
   // Share Ref for image capture
-  const shareViewRef = useRef<View>(null);
-  const shareMonthlyViewRef = useRef<View>(null);
+  const shareViewRef = useRef<any>(null);
+  const shareMonthlyViewRef = useRef<any>(null);
 
   // Share monthly progress as captured Image
   const shareMonthlyProgressAsImage = async () => {
