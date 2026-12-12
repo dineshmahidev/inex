@@ -17,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useDatabase } from "@/hooks/useDatabase";
 import * as Haptics from "expo-haptics";
-import { Audio } from "expo-av";
+import { createAudioPlayer } from "expo-audio";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ViewShot from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
@@ -296,8 +296,9 @@ export default function HabitDetailScreen() {
 
   const playTimerSound = async () => {
     try {
-      const { sound } = await Audio.Sound.createAsync(require('@/assets/mixkit_bell_notification_933.wav'));
-      await sound.playAsync();
+      const player = createAudioPlayer(require('@/assets/mixkit_bell_notification_933.wav'));
+      player.play();
+      setTimeout(() => { try { player.remove(); } catch {} }, 5000);
     } catch (e) { console.log(e); }
   };
 

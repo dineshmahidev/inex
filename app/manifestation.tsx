@@ -16,7 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { useDatabase } from "@/hooks/useDatabase";
-import { Audio } from "expo-av";
+import { AudioModule, RecordingPresets, setAudioModeAsync, requestRecordingPermissionsAsync, createAudioPlayer } from "expo-audio";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -50,12 +50,12 @@ export default function ManifestationScreen() {
   const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [textInput, setTextInput] = useState("");
 
-  const [recording, setRecording] = useState<Audio.Recording | null>(null);
+  const [recording, setRecording] = useState<any | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [playingId, setPlayingId] = useState<string | null>(null);
 
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<any | null>(null);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const insightAnim = useRef(new Animated.Value(1)).current;
@@ -76,7 +76,7 @@ export default function ManifestationScreen() {
     }, 6000);
     return () => {
       clearInterval(insightTimer);
-      if (soundRef.current) soundRef.current.unloadAsync();
+      if (soundRef.current) { try { soundRef.current.remove(); } catch {} }
       if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
     };
   }, []);
@@ -123,14 +123,16 @@ export default function ManifestationScreen() {
 
   const startRecording = async () => {
     try {
-      const permission = await Audio.requestPermissionsAsync();
+      const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
         Alert.alert("Permission needed", "We need microphone access.");
         return;
       }
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
-      const { recording: rec } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      const rec = new AudioModule.AudioRecorder(RecordingPresets.HIGH_QUALITY);
+      await rec.prepareToRecordAsync();
+      rec.record();
       setRecording(rec);
       setIsRecording(true);
       setRecordingSeconds(0);
@@ -146,8 +148,8 @@ export default function ManifestationScreen() {
     if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
     setIsRecording(false);
     try {
-      await recording.stopAndUnloadAsync();
-      const uri = recording.getURI();
+      await recording.stop();
+      const uri = recording.uri;
       setRecording(null);
       if (!uri) return;
       const newM: Manifestation = {
@@ -167,16 +169,17 @@ export default function ManifestationScreen() {
     if (!manifest.uri) return;
     try {
       if (soundRef.current) {
-        await soundRef.current.unloadAsync();
+        try { soundRef.current.remove(); } catch {}
         soundRef.current = null;
       }
       if (playingId === manifest.id) { setPlayingId(null); return; }
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      const { sound } = await Audio.Sound.createAsync({ uri: manifest.uri }, { shouldPlay: true });
-      soundRef.current = sound;
+      const player = createAudioPlayer({ uri: manifest.uri });
+      soundRef.current = player;
       setPlayingId(manifest.id);
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded && status.didJustFinish) setPlayingId(null);
+      player.play();
+      const sub = player.addListener('playbackStatusUpdate', (status: any) => {
+        if (status.isLoaded && status.didJustFinish) { setPlayingId(null); try { sub.remove(); } catch {} }
       });
     } catch (err) {}
   };
@@ -190,7 +193,7 @@ export default function ManifestationScreen() {
           const updated = manifestations.filter((m) => m.id !== id);
           await saveManifestations(updated);
           if (playingId === id && soundRef.current) {
-            await soundRef.current.unloadAsync();
+            try { soundRef.current.remove(); } catch {}
             setPlayingId(null);
           }
         },

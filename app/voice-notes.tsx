@@ -15,7 +15,7 @@ import {
 import LottieView from "lottie-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Audio } from "expo-av";
+import { AudioModule, RecordingPresets, setAudioModeAsync, requestRecordingPermissionsAsync, createAudioPlayer } from "expo-audio";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -43,11 +43,11 @@ export default function VoiceNotesScreen() {
   const router = useRouter();
   const { Colors } = useDatabase();
   const [voiceNotes, setVoiceNotes] = useState<VoiceNote[]>([]);
-  const [recording, setRecording] = useState<Audio.Recording | null>(null);
+  const [recording, setRecording] = useState<any | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<any | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Reminder Modal state
@@ -65,7 +65,7 @@ export default function VoiceNotesScreen() {
     React.useCallback(() => {
       loadNotes();
       return () => {
-        if (soundRef.current) soundRef.current.unloadAsync();
+        if (soundRef.current) { try { soundRef.current.remove(); } catch {} }
         if (timerRef.current) clearInterval(timerRef.current);
       };
     }, [])
@@ -85,15 +85,15 @@ export default function VoiceNotesScreen() {
 
   const startRecording = async () => {
     try {
-      const perm = await Audio.requestPermissionsAsync();
+      const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
         Alert.alert("Permission required", "Microphone access is needed to record.");
         return;
       }
-      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
-      const { recording: rec } = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY
-      );
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      const rec = new AudioModule.AudioRecorder(RecordingPresets.HIGH_QUALITY);
+      await rec.prepareToRecordAsync();
+      rec.record();
       setRecording(rec);
       setIsRecording(true);
       setRecordingSeconds(0);
@@ -109,8 +109,8 @@ export default function VoiceNotesScreen() {
     if (!recording) return;
     if (timerRef.current) clearInterval(timerRef.current);
     setIsRecording(false);
-    await recording.stopAndUnloadAsync();
-    const uri = recording.getURI();
+    await recording.stop();
+    const uri = recording.uri;
     if (!uri) return;
 
     const newNote: VoiceNote = {
@@ -127,20 +127,21 @@ export default function VoiceNotesScreen() {
   const playNote = async (note: VoiceNote) => {
     try {
       if (soundRef.current) {
-        await soundRef.current.unloadAsync();
+        try { soundRef.current.remove(); } catch {}
         soundRef.current = null;
       }
       if (playingId === note.id) {
         setPlayingId(null);
         return;
       }
-      const { sound } = await Audio.Sound.createAsync({ uri: note.uri });
-      soundRef.current = sound;
+      const player = createAudioPlayer({ uri: note.uri });
+      soundRef.current = player;
       setPlayingId(note.id);
-      await sound.playAsync();
-      sound.setOnPlaybackStatusUpdate((status) => {
+      player.play();
+      const sub = player.addListener('playbackStatusUpdate', (status: any) => {
         if (status.isLoaded && status.didJustFinish) {
           setPlayingId(null);
+          try { sub.remove(); } catch {}
         }
       });
     } catch {
@@ -158,7 +159,7 @@ export default function VoiceNotesScreen() {
           const updated = voiceNotes.filter((n) => n.id !== id);
           await saveNotes(updated);
           if (playingId === id && soundRef.current) {
-            await soundRef.current.unloadAsync();
+            try { soundRef.current.remove(); } catch {}
             setPlayingId(null);
           }
         },
