@@ -1,10 +1,10 @@
 import { AddTransactionModal } from "@/components/AddTransactionModal";
 import { formatWithCommas } from "@/constants/theme";
 import { useDatabase } from "@/hooks/useDatabase";
-import { exportToPDF } from "@/utils/export";
+import { exportToCSV, exportToPDF } from "@/utils/export";
 import { endOfMonth, format, isWithinInterval, startOfMonth } from "date-fns";
 import React, { useEffect, useMemo, useState } from "react";
-import { useIsFocused } from "@react-navigation/native";
+
 import {
   Alert,
   Dimensions,
@@ -53,18 +53,10 @@ export default function HistoryScreen() {
   const [filterType, setFilterType] = useState<"all" | "income" | "expense">("all");
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editingTx, setEditingTx] = useState<any>(null);
-  const isFocused = useIsFocused();
   const currency = settings?.currency || "₹";
 
   // Tab bar height (70 + bottom inset) — same as _layout.tsx
   const TAB_BAR_HEIGHT = 70 + (insets.bottom > 0 ? insets.bottom : 0);
-
-  useEffect(() => {
-    const sub = DeviceEventEmitter.addListener("fabPress", () => {
-      if (isFocused) setIsModalVisible(true);
-    });
-    return () => sub.remove();
-  }, [isFocused]);
 
   const changeMonth = (offset: number) => {
     const next = new Date(globalMonth);
@@ -179,7 +171,7 @@ export default function HistoryScreen() {
             {/* Savings rate */}
             {totals.income > 0 && (
               <View style={styles.savingsRow}>
-                <View style={[styles.savingsBar, { backgroundColor: balance >= 0 ? "#DCFCE7" : "#FFF0F6" }]}>
+                <View style={[styles.savingsBar, { backgroundColor: "#F3F4F6" }]}>
                   <View
                     style={[
                       styles.savingsFill,
@@ -265,12 +257,18 @@ export default function HistoryScreen() {
             </Text>
           </TouchableOpacity>
         ))}
-        {/* PDF Export button in same row */}
+        {/* PDF + CSV Export buttons in same row */}
         <TouchableOpacity
           style={styles.pdfBtn}
-          onPress={() => exportToPDF(filteredTransactions, categories, currency)}
+          onPress={() => exportToPDF(filteredTransactions, categories, currency, format(globalMonth, "MMMM yyyy"))}
         >
           <Text style={styles.pdfIcon}>📄</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.pdfBtn}
+          onPress={() => exportToCSV(filteredTransactions, categories, currency)}
+        >
+          <Text style={styles.pdfIcon}>📊</Text>
         </TouchableOpacity>
       </View>
 
@@ -381,7 +379,7 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAFAFA" },
+  container: { flex: 1, backgroundColor: "#34343B" },
 
   /* Header */
   header: {
@@ -393,7 +391,7 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
   },
   headerLeft: {},
-  headerTitle: { fontSize: 20, fontWeight: "900", color: "#171717", letterSpacing: -0.5 },
+  headerTitle: { fontSize: 20, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.5 },
   headerSub: { fontSize: 12, color: "#9CA3AF", marginTop: 2, fontWeight: "500" },
 
   /* Month picker in header */
@@ -414,63 +412,70 @@ const styles = StyleSheet.create({
     minWidth: 72,
     alignItems: "center",
   },
-  monthPillText: { fontSize: 13, fontWeight: "800", color: "#171717" },
+  monthPillText: { fontSize: 13, fontWeight: "800", color: "#FFFFFF" },
 
-  /* Balance card */
+  /* Balance card (white hero card style, matches Bill Reminders) */
   balanceCard: {
     marginHorizontal: 20,
-    backgroundColor: "#FFF",
-    borderRadius: 24,
-    padding: 20,
-    marginBottom: 14,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 5,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 26,
+    padding: 14,
+    marginBottom: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.07,
+    shadowRadius: 18,
+    elevation: 3,
     overflow: "hidden",
   },
   balanceCardInner: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  balanceLeft: { flex: 1, paddingRight: 8 },
-  balanceLottie: { width: 100, height: 100 },
+  balanceLeft: { flex: 1, paddingRight: 6 },
+  balanceLottie: { width: 64, height: 64 },
 
   /* Label row + badge */
-  balanceLabelRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
-  balanceLabelTxt: { fontSize: 12, color: "#9CA3AF", fontWeight: "600" },
+  balanceLabelRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 },
+  balanceLabelTxt: { fontSize: 10, color: "#6B7280", fontWeight: "800", letterSpacing: 0.8 },
   balanceBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 20,
+    borderRadius: 8,
   },
-  balanceBadgeText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+  balanceBadgeText: { fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
 
-  balanceAmount: { fontSize: 30, fontWeight: "900", letterSpacing: -1, marginBottom: 10 },
+  balanceAmount: { fontSize: 24, fontWeight: "900", letterSpacing: -0.8, marginBottom: 6 },
 
   /* Savings progress bar */
-  savingsRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },
+  savingsRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
   savingsBar: {
     flex: 1,
     height: 6,
-    borderRadius: 3,
+    borderRadius: 6,
     overflow: "hidden",
   },
-  savingsFill: { height: 6, borderRadius: 3 },
-  savingsPct: { fontSize: 11, fontWeight: "700", minWidth: 60 },
+  savingsFill: { height: 6, borderRadius: 6 },
+  savingsPct: { fontSize: 10, fontWeight: "700", minWidth: 54 },
 
-  balanceRow: { flexDirection: "row", alignItems: "center" },
-  balanceItem: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
-  balanceDot: { width: 8, height: 8, borderRadius: 4 },
-  balanceItemLabel: { fontSize: 11, color: "#9CA3AF", marginBottom: 1 },
-  balanceItemValue: { fontSize: 13, fontWeight: "800" },
-  balanceDivider: { width: 1, height: 30, backgroundColor: "#F3F4F6", marginHorizontal: 8 },
+  balanceRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  balanceItem: {
+    flex: 1, flexDirection: "row", alignItems: "center", gap: 7,
+    backgroundColor: "#F8FAFC", borderRadius: 12, paddingVertical: 6, paddingHorizontal: 9,
+    borderWidth: 1, borderColor: "#F1F5F9",
+  },
+  balanceDot: { width: 7, height: 7, borderRadius: 4 },
+  balanceItemLabel: { fontSize: 9, color: "#6B7280", fontWeight: "700", letterSpacing: 0.4, marginBottom: 1 },
+  balanceItemValue: { fontSize: 13, fontWeight: "900" },
+  balanceDivider: { width: 0 },
 
   /* Search bar */
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFF",
+    backgroundColor: "#34343B",
     borderRadius: 16,
     marginHorizontal: 20,
     paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
     height: 46,
     marginBottom: 10,
     gap: 10,
@@ -481,7 +486,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   searchIcon: { fontSize: 15 },
-  searchInput: { flex: 1, fontSize: 14, color: "#171717", fontWeight: "500" },
+  searchInput: { flex: 1, fontSize: 14, color: "#FFFFFF", fontWeight: "500" },
 
   /* Filter row + PDF */
   filterRow: {
@@ -496,12 +501,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     alignItems: "center",
     borderRadius: 12,
-    backgroundColor: "#FFF",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1,
+    backgroundColor: "#34343B",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
   },
   filterChipActive: {},
   filterText: { fontSize: 12, fontWeight: "700", color: "#9CA3AF" },
@@ -510,14 +512,11 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#FFF",
+    backgroundColor: "#34343B",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
   },
   pdfIcon: { fontSize: 20 },
 
@@ -533,10 +532,12 @@ const styles = StyleSheet.create({
   dateLabel: { fontSize: 12, fontWeight: "700", color: "#6B7280" },
   dateDayTotal: { fontSize: 13, fontWeight: "800" },
   txCard: {
-    backgroundColor: "#FFF",
-    borderRadius: 18,
+    backgroundColor: "#34343B",
+    borderRadius: 16,
     padding: 14,
     flexDirection: "row",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
     alignItems: "center",
     marginBottom: 8,
     shadowColor: "#000",
@@ -555,7 +556,7 @@ const styles = StyleSheet.create({
   },
   txIconText: { fontSize: 22 },
   txInfo: { flex: 1 },
-  txNote: { fontSize: 14, fontWeight: "700", color: "#171717", marginBottom: 3 },
+  txNote: { fontSize: 14, fontWeight: "700", color: "#FFFFFF", marginBottom: 3 },
   txCat: { fontSize: 11, color: "#9CA3AF", fontWeight: "500" },
   txRight: { alignItems: "flex-end" },
   txAmount: { fontSize: 14, fontWeight: "800" },
@@ -564,7 +565,7 @@ const styles = StyleSheet.create({
   /* Lottie empty state */
   empty: { alignItems: "center", paddingTop: 20 },
   lottie: { width: 200, height: 200 },
-  emptyTitle: { fontSize: 18, fontWeight: "800", color: "#171717", marginBottom: 6, marginTop: 8 },
+  emptyTitle: { fontSize: 18, fontWeight: "800", color: "#FFFFFF", marginBottom: 6, marginTop: 8 },
   emptySubtitle: {
     fontSize: 13,
     color: "#9CA3AF",

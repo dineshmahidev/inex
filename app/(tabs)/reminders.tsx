@@ -3,14 +3,17 @@ import { Reminder, useDatabase } from "@/hooks/useDatabase";
 import {
   cancelReminderNotification,
   requestNotificationPermissions,
+  scheduleCycleReminderNotifications,
   scheduleMonthlyReminderNotification,
   scheduleReminderNotification,
 } from "@/utils/notifications";
+import { getCycleLabel, getDueDatesInMonth, getDueInfo, getIntervalDays, getUpcomingCycleDates, getWeekday, getWeekOrdinal, ReminderCycle, WEEKDAY_NAMES } from "@/utils/reminderDates";
+import { exportRemindersToCSV, exportRemindersToPDF, monthKey } from "@/utils/export";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import LottieView from "lottie-react-native";
 import React, { useEffect, useMemo, useState } from "react";
-import { useIsFocused } from "@react-navigation/native";
+
 import {
   Alert,
   Dimensions,
@@ -36,6 +39,18 @@ const BILL_TYPES = [
   { id: "bill", emoji: "📄", label: "Bill", color: "#F472B6" },
 ];
 
+// Quick-pick bill suggestions for the New Bill Reminder popup
+const BILL_SUGGESTIONS = [
+  { emoji: "💳", name: "Credit Card Bill", type: "bill", dueDay: "5" },
+  { emoji: "🏠", name: "House Rent", type: "bill", dueDay: "5" },
+  { emoji: "💡", name: "Electricity Bill", type: "bill", dueDay: "10" },
+  { emoji: "📱", name: "Mobile Recharge", type: "bill", dueDay: "15" },
+  { emoji: "🌐", name: "Internet Bill", type: "bill", dueDay: "10" },
+  { emoji: "🎬", name: "Netflix", type: "bill", dueDay: "20" },
+  { emoji: "🚗", name: "Car Loan EMI", type: "emi", dueDay: "7" },
+  { emoji: "🛡️", name: "Insurance Premium", type: "loan", dueDay: "12" },
+];
+
 const ALERT_OPTIONS = [
   { id: "none",          label: "No Alert" },
   { id: "on_day",        label: "On Due Day" },
@@ -57,7 +72,6 @@ const TYPE_EMOJI: Record<string, string> = {
 
 export default function RemindersScreen() {
   const insets = useSafeAreaInsets();
-  const isFocused = useIsFocused();
   const {
     reminders, addReminder, updateReminder, deleteReminder,
     markReminderPaid, settings, Colors,
@@ -71,9 +85,14 @@ export default function RemindersScreen() {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [detailTab, setDetailTab] = useState<"progress" | "history">("progress");
+  const [payCount, setPayCount] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<"all" | "emi" | "loan" | "bill">("all");
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+    const n = new Date();
+    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`;
+  });
 
   // Form state
   const [name, setName]               = useState("");
@@ -86,6 +105,12 @@ export default function RemindersScreen() {
   const [date, setDate]               = useState(new Date(Date.now() + 5 * 60000));
   const [showDate, setShowDate]       = useState(false);
   const [showTime, setShowTime]       = useState(false);
+  const [cycleType, setCycleType]     = useState<ReminderCycle>("monthly");
+  const [cycleStartDate, setCycleStartDate] = useState(new Date());
+  const [showCycleStart, setShowCycleStart] = useState(false);
+  const [intervalDays, setIntervalDays] = useState("28");
+  const [weekOrdinal, setWeekOrdinal]   = useState(1); // 1..4, 5 = last
+  const [weekday, setWeekday]           = useState(5); // 0 = Sunday ... 6 = Saturday
 
   // Live countdown
   useEffect(() => {
@@ -93,23 +118,45 @@ export default function RemindersScreen() {
     return () => clearInterval(timer);
   }, []);
 
-  // FAB listener
-  useEffect(() => {
-    const sub = DeviceEventEmitter.addListener("fabPress", () => {
-      if (isFocused) openModal();
+  const currentMonth = useMemo(() => {
+    const n = new Date();
+    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`;
+  }, [tick]);
+
+  // Selected month helpers
+  const [selYear, selMon] = selectedMonth.split("-").map(Number);
+  const selMonthIndex = selMon - 1;
+  const isCurrentMonthSelected = selectedMonth === currentMonth;
+  const selectedMonthLabel = new Date(selYear, selMonthIndex, 1).toLocaleString("default", { month: "short", year: "2-digit" });
+  const shiftMonth = (delta: number) => {
+    const d = new Date(selYear, selMonthIndex + delta, 1);
+    setSelectedMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  };
+  const paidEntriesFor = (r: Reminder) => (r.paymentHistory || []).filter(h => monthKey(h.date) === selectedMonth);
+
+  const pendingReminders = useMemo(() => {
+    const list = reminders || [];
+    if (selectedMonth === currentMonth) {
+      return list.filter(r => !r.isCompleted && !getDueInfo(r).isPaid);
+    }
+    return list.filter(r => {
+      if (r.isCompleted) return false;
+      const dueDates = getDueDatesInMonth(r, selYear, selMonthIndex);
+      if (!dueDates.length) return false;
+      const paidCount = paidEntriesFor(r).length;
+      return paidCount < dueDates.length;
     });
-    return () => sub.remove();
-  }, [isFocused]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reminders, currentMonth, selectedMonth, tick]);
 
-  const currentMonth = new Date().toISOString().slice(0, 7);
-
-  const pendingReminders = useMemo(() =>
-    reminders?.filter(r => r.lastPaidMonth !== currentMonth && !r.isCompleted) || [],
-    [reminders, currentMonth]);
-
-  const paidReminders = useMemo(() =>
-    reminders?.filter(r => r.lastPaidMonth === currentMonth && !r.isCompleted) || [],
-    [reminders, currentMonth]);
+  const paidReminders = useMemo(() => {
+    const list = reminders || [];
+    if (selectedMonth === currentMonth) {
+      return list.filter(r => !r.isCompleted && getDueInfo(r).isPaid);
+    }
+    return list.filter(r => !r.isCompleted && paidEntriesFor(r).length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reminders, currentMonth, selectedMonth, tick]);
 
   const filteredPending = useMemo(() =>
     filterType === "all" ? pendingReminders : pendingReminders.filter(r => r.type === filterType),
@@ -125,43 +172,74 @@ export default function RemindersScreen() {
   const totalPaid = useMemo(() =>
     paidReminders.reduce((s, r) => s + r.amount, 0), [paidReminders]);
 
-  // Most urgent bill
+  // Most urgent bill (by due date in the selected month, cycle-aware)
   const mostUrgent = useMemo(() => {
-    const active = reminders?.filter(r => !r.isCompleted) || [];
-    if (!active.length) return null;
-    return [...active].sort((a, b) => {
-      const now = new Date();
-      const dateA = new Date(now.getFullYear(), now.getMonth(), a.dueDay);
-      const dateB = new Date(now.getFullYear(), now.getMonth(), b.dueDay);
-      return dateA.getTime() - dateB.getTime();
-    }).find(r => r.lastPaidMonth !== currentMonth) || null;
-  }, [reminders, currentMonth, tick]);
+    if (!pendingReminders.length) return null;
+    const dueTime = (r: Reminder): number => {
+      if (selectedMonth === currentMonth) return getDueInfo(r).date.getTime();
+      const ds = getDueDatesInMonth(r, selYear, selMonthIndex);
+      if (!ds.length) return Number.MAX_SAFE_INTEGER;
+      const paidCount = paidEntriesFor(r).length;
+      const d = ds[Math.min(paidCount, ds.length - 1)] || ds[0];
+      return d ? d.getTime() : Number.MAX_SAFE_INTEGER;
+    };
+    return [...pendingReminders].sort((a, b) => dueTime(a) - dueTime(b))[0];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingReminders, selectedMonth, currentMonth, tick]);
 
-  const getCountdown = (dueDay: number, isPaid: boolean) => {
+  // Countdown label: live for current month, date-based for other months
+  const getDisplayCountdown = (rem: Reminder): string => {
+    if (selectedMonth === currentMonth) return getCountdown(rem);
+    const ds = getDueDatesInMonth(rem, selYear, selMonthIndex);
+    if (!ds.length) return "";
+    const paidCount = paidEntriesFor(rem).length;
+    const d = ds[Math.min(paidCount, ds.length - 1)] || ds[0];
+    return `Due ${d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`;
+  };
+
+  const buildExportRows = () => {
+    const pend = pendingReminders.map(rem => {
+      const cd = getDisplayCountdown(rem);
+      const info = getDueInfo(rem);
+      const status: "Pending" | "Overdue" =
+        selectedMonth === currentMonth && (info.overdue || cd.includes("Overdue")) ? "Overdue" : "Pending";
+      return { rem, status, countdown: cd };
+    });
+    const paid = paidReminders.map(rem => ({ rem, status: "Paid" as const, countdown: getDisplayCountdown(rem) }));
+    return [...pend, ...paid];
+  };
+
+  const handleExportRemindersPdf = async () => {
+    try {
+      await exportRemindersToPDF(buildExportRows(), currency, selectedMonthLabel);
+    } catch (e) {
+      console.error(e);
+      Alert.alert("Export failed", "Could not create the PDF file.");
+    }
+  };
+
+  const handleExportRemindersCsv = async () => {
+    try {
+      await exportRemindersToCSV(buildExportRows(), currency);
+    } catch (e) {
+      console.error(e);
+      Alert.alert("Export failed", "Could not create the CSV file.");
+    }
+  };
+
+  const getCountdown = (rem: Reminder) => {
     const now = new Date();
-    let year = now.getFullYear();
-    let month = now.getMonth();
-    
-    if (isPaid) {
-      // If already paid for this month, the next due date is in the next month
-      month += 1;
-      if (month > 11) {
-        month = 0;
-        year += 1;
-      }
-    } else {
-      // If unpaid and the due day has passed in the current month, it's overdue
-      const targetThisMonth = new Date(year, month, dueDay, 23, 59, 59);
-      if (now.getTime() > targetThisMonth.getTime()) {
-        const overdueDiff = now.getTime() - targetThisMonth.getTime();
-        const overdueDays = Math.floor(overdueDiff / 86400000);
-        if (overdueDays === 0) return "Due today";
-        return `Overdue by ${overdueDays}d`;
-      }
+    const info = getDueInfo(rem, now);
+    const end = new Date(info.date.getFullYear(), info.date.getMonth(), info.date.getDate(), 23, 59, 59, 999);
+
+    if (info.overdue && now.getTime() > end.getTime()) {
+      const dueDayStart = new Date(info.date.getFullYear(), info.date.getMonth(), info.date.getDate()).getTime();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const overdueDays = Math.max(1, Math.round((todayStart - dueDayStart) / 86400000));
+      return `Overdue by ${overdueDays}d`;
     }
 
-    const target = new Date(year, month, dueDay, 9, 0, 0);
-    const diff = target.getTime() - now.getTime();
+    const diff = info.date.getTime() - now.getTime();
     if (diff <= 0) return "Due today";
     const days = Math.floor(diff / 86400000);
     const hours = Math.floor((diff % 86400000) / 3600000);
@@ -186,48 +264,83 @@ export default function RemindersScreen() {
       setPaidMonthsInput(rem.paidMonths ? rem.paidMonths.toString() : "0");
       setAlertType(rem.alertType || "on_day");
       setDate(rem.customDate ? new Date(rem.customDate) : new Date(Date.now() + 5 * 60000));
+      setCycleType(rem.cycleType || "monthly");
+      setCycleStartDate(rem.cycleStart ? new Date(rem.cycleStart) : new Date());
+      setShowCycleStart(false);
+      setIntervalDays(String(getIntervalDays(rem)));
+      setWeekOrdinal(getWeekOrdinal(rem));
+      setWeekday(getWeekday(rem));
     } else {
       setEditingId(null);
       setName(""); setAmount(""); setDueDay(""); setTotalMonths(""); setPaidMonthsInput("0");
       setType("emi"); setAlertType("on_day");
       setDate(new Date(Date.now() + 5 * 60000));
+      setCycleType("monthly");
+      setCycleStartDate(new Date());
+      setShowCycleStart(false);
+      setIntervalDays("28");
+      setWeekOrdinal(1);
+      setWeekday(5);
     }
     setIsSubmitting(false);
     setShowModal(true);
   };
 
   const handleSave = async () => {
-    if (isSubmitting || !name || !amount || !dueDay) return;
+    if (isSubmitting || !name || !amount) return;
+    if (cycleType === "monthly" && !dueDay) return;
+    const parsedInterval = Math.floor(Number(intervalDays));
+    if (cycleType === "every28" && (!isFinite(parsedInterval) || parsedInterval < 1 || parsedInterval > 365)) return;
     setIsSubmitting(true);
     try {
       const parsedAmount     = parseFloat(amount.replace(/,/g, ""));
-      const parsedDueDay     = parseInt(dueDay);
+      const parsedDueDay = cycleType === "every28"
+        ? cycleStartDate.getDate()
+        : cycleType === "first_friday"
+          ? weekday + 1
+          : parseInt(dueDay);
       const parsedMonths     = totalMonths ? parseInt(totalMonths) : undefined;
       const parsedPaidMonths = paidMonthsInput ? parseInt(paidMonthsInput) : 0;
+      const cycleStartIso = cycleType === "every28"
+        ? new Date(cycleStartDate.getFullYear(), cycleStartDate.getMonth(), cycleStartDate.getDate(), 9, 0, 0).toISOString()
+        : undefined;
+
+      const scheduleAlerts = async (targetId: string) => {
+        await cancelReminderNotification(targetId);
+        const ok = await requestNotificationPermissions();
+        if (!ok || alertType === "none") return;
+        if (alertType === "custom") {
+          await scheduleReminderNotification(targetId, name, parsedAmount, date);
+        } else if (cycleType === "monthly") {
+          await scheduleMonthlyReminderNotification(targetId, name, parsedAmount, parsedDueDay, alertType);
+        } else {
+          const dates = getUpcomingCycleDates(
+            {
+              dueDay: parsedDueDay, cycleType, cycleStart: cycleStartIso,
+              intervalDays: parsedInterval, weekOrdinal, weekday,
+            },
+            24
+          );
+          await scheduleCycleReminderNotifications(targetId, name, parsedAmount, dates, alertType);
+        }
+      };
 
       if (editingId) {
         await updateReminder(editingId, {
           name, amount: parsedAmount, dueDay: parsedDueDay,
           type, totalMonths: parsedMonths, paidMonths: parsedPaidMonths, alertType, customDate: date.toISOString(),
+          cycleType, cycleStart: cycleStartIso, intervalDays: parsedInterval, weekOrdinal, weekday,
         });
-        const ok = await requestNotificationPermissions();
-        if (ok) {
-          if (alertType === "custom") await scheduleReminderNotification(editingId, name, parsedAmount, date);
-          else if (alertType !== "none") await scheduleMonthlyReminderNotification(editingId, name, parsedAmount, parsedDueDay, alertType);
-          else await cancelReminderNotification(editingId);
-        }
+        await scheduleAlerts(editingId);
       } else {
         const remId = Date.now().toString();
         await addReminder({
           name, amount: parsedAmount, dueDay: parsedDueDay,
           type, totalMonths: parsedMonths, alertType,
           paidMonths: parsedPaidMonths, customDate: date.toISOString(),
+          cycleType, cycleStart: cycleStartIso, intervalDays: parsedInterval, weekOrdinal, weekday,
         });
-        const ok = await requestNotificationPermissions();
-        if (ok) {
-          if (alertType === "custom") await scheduleReminderNotification(remId, name, parsedAmount, date);
-          else if (alertType !== "none") await scheduleMonthlyReminderNotification(remId, name, parsedAmount, parsedDueDay, alertType);
-        }
+        await scheduleAlerts(remId);
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setShowModal(false);
@@ -238,12 +351,14 @@ export default function RemindersScreen() {
   const handleCardPress = (rem: Reminder) => {
     setSelectedReminder(rem);
     setDetailTab("progress");
+    setPayCount(1);
     setShowDetailsModal(true);
   };
 
   const handleMarkPaidInDetails = async (remId: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await markReminderPaid(remId);
+    await markReminderPaid(remId, true, undefined, payCount);
+    setPayCount(1);
   };
 
   const handleDeleteReminder = (remId: string) => {
@@ -273,7 +388,7 @@ export default function RemindersScreen() {
         <View>
           <Text style={styles.headerTitle}>Bill Reminders</Text>
           <Text style={styles.headerSub}>
-            {paidReminders.length}/{(paidReminders.length + pendingReminders.length)} paid this month
+            {paidReminders.length}/{paidReminders.length + pendingReminders.length} paid {isCurrentMonthSelected ? "this month" : selectedMonthLabel}
           </Text>
         </View>
         <TouchableOpacity style={[styles.addBtn, { backgroundColor: Colors.primary, shadowColor: Colors.primary }]} onPress={() => openModal()}>
@@ -283,32 +398,62 @@ export default function RemindersScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingBottom: TAB_BAR_HEIGHT + 80 }]}>
 
-        {/* ── HERO SUMMARY CARD ── */}
+        {/* ── MONTH PICKER + EXPORT ── */}
+        <View style={styles.monthPickerRow}>
+          <TouchableOpacity onPress={() => shiftMonth(-1)} style={styles.monthArrowBtn}>
+            <Text style={[styles.monthArrowTxt, { color: Colors.primary }]}>‹</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setSelectedMonth(currentMonth)} style={[styles.monthPill, { backgroundColor: `${Colors.primary}30` }]}>
+            <Text style={[styles.monthPillText, { color: Colors.primary }]}>{selectedMonthLabel}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => shiftMonth(1)} style={styles.monthArrowBtn}>
+            <Text style={[styles.monthArrowTxt, { color: Colors.primary }]}>›</Text>
+          </TouchableOpacity>
+          <View style={{ flex: 1 }} />
+          <TouchableOpacity style={styles.exportBtn} onPress={handleExportRemindersPdf}>
+            <Text style={styles.exportBtnTxt}>📄</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.exportBtn} onPress={handleExportRemindersCsv}>
+            <Text style={styles.exportBtnTxt}>📊</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* ── UPCOMING BILL HERO CARD ── */}
         <View style={styles.heroCard}>
           <View style={styles.heroCardInner}>
             <View style={styles.heroLeft}>
-              <Text style={[styles.heroTitle, { color: Colors.primary }]}>
-                {mostUrgent ? `📅 ${getCountdown(mostUrgent.dueDay, false)}` : "🎉 All clear!"}
+              <View style={styles.heroTopRow}>
+                <View style={styles.heroLabelPill}>
+                  <Text style={styles.heroLabel}>UPCOMING BILL</Text>
+                </View>
+                {mostUrgent && (() => {
+                  const cd = getDisplayCountdown(mostUrgent);
+                  const urgent = cd === "Due today" || cd.includes("Overdue");
+                  return (
+                    <View style={[styles.heroCountdownPill, { backgroundColor: urgent ? "#FEE2E2" : "#FEF3C7" }]}>
+                      <Text style={[styles.heroCountdownTxt, { color: urgent ? "#EF4444" : "#D97706" }]}>📅 {cd}</Text>
+                    </View>
+                  );
+                })()}
+              </View>
+              <Text style={styles.heroName} numberOfLines={1}>
+                {mostUrgent ? `${TYPE_EMOJI[mostUrgent.type] || "📄"} ${mostUrgent.name}` : "All clear! 🎉"}
               </Text>
-              {mostUrgent && (
-                <Text style={styles.heroName} numberOfLines={1}>{mostUrgent.name}</Text>
-              )}
               <View style={styles.heroStatsRow}>
                 <View style={styles.heroStat}>
+                  <Text style={styles.heroStatLabel}>DUE</Text>
                   <Text style={[styles.heroStatVal, { color: Colors.primary }]}>{currency}{formatWithCommas(totalDue)}</Text>
-                  <Text style={styles.heroStatLabel}>Due</Text>
                 </View>
-                <View style={styles.heroStatDivider} />
                 <View style={styles.heroStat}>
+                  <Text style={styles.heroStatLabel}>PAID</Text>
                   <Text style={[styles.heroStatVal, { color: "#10B981" }]}>{currency}{formatWithCommas(totalPaid)}</Text>
-                  <Text style={styles.heroStatLabel}>Paid</Text>
                 </View>
               </View>
               {/* Progress bar */}
               <View style={styles.heroBarBg}>
                 <View style={[styles.heroBarFill, { width: `${paidPct}%` }]} />
               </View>
-              <Text style={styles.heroBarLabel}>{paidPct}% bills paid</Text>
+              <Text style={styles.heroBarLabel}>{paidPct}% bills paid this month</Text>
             </View>
             <LottieView
               source={require("@/assets/cycle_rider.json")}
@@ -342,7 +487,7 @@ export default function RemindersScreen() {
                 rem={rem}
                 currency={currency}
                 isPaid={false}
-                countdown={getCountdown(rem.dueDay, false)}
+                countdown={getDisplayCountdown(rem)}
                 onPress={() => handleCardPress(rem)}
                 onMarkPaid={() => markReminderPaid(rem.id)}
                 onDelete={() => handleDeleteReminder(rem.id)}
@@ -361,7 +506,7 @@ export default function RemindersScreen() {
                 rem={rem}
                 currency={currency}
                 isPaid={true}
-                countdown={getCountdown(rem.dueDay, true)}
+                countdown={getDisplayCountdown(rem)}
                 onPress={() => handleCardPress(rem)}
                 onMarkPaid={() => markReminderPaid(rem.id)}
                 onDelete={() => handleDeleteReminder(rem.id)}
@@ -475,14 +620,20 @@ export default function RemindersScreen() {
                         {currency}{formatWithCommas(rem.amount)}
                       </Text>
                       <View style={styles.detailCycleRow}>
-                        <Text style={styles.detailCycleText}>📅 Due on the {rem.dueDay}th of every month</Text>
+                        <Text style={styles.detailCycleText}>
+                          📅 {rem.cycleType === "every28"
+                            ? `Due every ${getIntervalDays(rem)} days`
+                            : rem.cycleType === "first_friday"
+                              ? `Due on the ${["first", "second", "third", "fourth", "last"][getWeekOrdinal(rem) - 1]} ${WEEKDAY_NAMES[getWeekday(rem)]} of every month`
+                              : `Due on the ${rem.dueDay}th of every month`}
+                        </Text>
                         {isPaid ? (
                           <View style={styles.paidBadgeContainer}>
                             <Text style={styles.paidBadgeText}>✅ Settled This Month</Text>
                           </View>
                         ) : (
                           <View style={styles.pendingBadgeContainer}>
-                            <Text style={styles.pendingBadgeText}>⏰ {getCountdown(rem.dueDay, false)}</Text>
+                            <Text style={styles.pendingBadgeText}>⏰ {getDisplayCountdown(rem)}</Text>
                           </View>
                         )}
                       </View>
@@ -665,23 +816,46 @@ export default function RemindersScreen() {
 
               {/* Bottom Actions */}
               <View style={styles.reportActionsContainer}>
-                <TouchableOpacity
-                  style={[styles.reportActionBtn, styles.reportDeleteBtn]}
-                  onPress={() => handleDeleteReminder(rem.id)}
-                >
-                  <Trash2 size={16} color="#EF4444" />
-                  <Text style={styles.reportDeleteBtnTxt}>Delete</Text>
-                </TouchableOpacity>
-
-                {!isPaid && (
-                  <TouchableOpacity
-                    style={[styles.reportActionBtn, styles.reportPayBtn, { backgroundColor: color }]}
-                    onPress={() => handleMarkPaidInDetails(rem.id)}
-                  >
-                    <Check size={16} color="#FFF" />
-                    <Text style={styles.reportPayBtnTxt}>Mark Paid</Text>
-                  </TouchableOpacity>
+                {!isPaid && total > 0 && remaining > 0 && (
+                  <View style={styles.payCountRow}>
+                    <Text style={styles.payCountLabel}>Pay together:</Text>
+                    {[1, 2, 3, 4].filter(n => n <= remaining).map(n => {
+                      const active = payCount === n;
+                      return (
+                        <TouchableOpacity
+                          key={n}
+                          style={[styles.payCountChip, active && { backgroundColor: color, borderColor: color }]}
+                          onPress={() => setPayCount(n)}
+                        >
+                          <Text style={[styles.payCountTxt, active && { color: "#FFF" }]}>
+                            {n} EMI{n > 1 ? "s" : ""}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 )}
+                <View style={styles.reportActionsBtns}>
+                  <TouchableOpacity
+                    style={[styles.reportActionBtn, styles.reportDeleteBtn]}
+                    onPress={() => handleDeleteReminder(rem.id)}
+                  >
+                    <Trash2 size={16} color="#EF4444" />
+                    <Text style={styles.reportDeleteBtnTxt}>Delete</Text>
+                  </TouchableOpacity>
+
+                  {!isPaid && (
+                    <TouchableOpacity
+                      style={[styles.reportActionBtn, styles.reportPayBtn, { backgroundColor: color }]}
+                      onPress={() => handleMarkPaidInDetails(rem.id)}
+                    >
+                      <Check size={16} color="#FFF" />
+                      <Text style={styles.reportPayBtnTxt}>
+                        {payCount > 1 ? `Mark Paid (${payCount} EMIs)` : "Mark Paid"}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             </SafeAreaView>
           );
@@ -706,18 +880,32 @@ export default function RemindersScreen() {
               <TextInput
                 style={styles.formInput}
                 placeholder="e.g. Home Loan, Netflix, HDFC EMI"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor="#8E8E93"
                 value={name}
                 onChangeText={setName}
                 autoFocus
               />
+
+              {/* Quick suggestions */}
+              <Text style={styles.formLabel}>💡 Suggestions</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }} contentContainerStyle={{ gap: 8 }}>
+                {BILL_SUGGESTIONS.map(s => (
+                  <TouchableOpacity
+                    key={s.name}
+                    style={styles.suggestChip}
+                    onPress={() => { setName(s.name); setType(s.type as any); setDueDay(s.dueDay); }}
+                  >
+                    <Text style={styles.suggestChipTxt}>{s.emoji} {s.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
 
               {/* Amount */}
               <Text style={styles.formLabel}>💰 Amount</Text>
               <TextInput
                 style={styles.formInput}
                 placeholder={`${currency}0.00`}
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor="#8E8E93"
                 keyboardType="decimal-pad"
                 value={amount}
                 onChangeText={t => setAmount(formatInputWithCommas(t))}
@@ -729,7 +917,7 @@ export default function RemindersScreen() {
                 {BILL_TYPES.map(t => (
                   <TouchableOpacity
                     key={t.id}
-                    style={[styles.typeChip, type === t.id && { backgroundColor: t.color + "18", borderColor: t.color, borderWidth: 1.5 }]}
+                    style={[styles.typeChip, type === t.id && { backgroundColor: t.color + "32", borderColor: t.color, borderWidth: 1.5 }]}
                     onPress={() => setType(t.id as any)}
                   >
                     <Text style={styles.typeEmoji}>{t.emoji}</Text>
@@ -738,60 +926,175 @@ export default function RemindersScreen() {
                 ))}
               </View>
 
-              {/* Due Day */}
-              <Text style={styles.formLabel}>📅 Due Day of Month (1–31)</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="e.g. 5"
-                placeholderTextColor="#9CA3AF"
-                keyboardType="number-pad"
-                value={dueDay}
-                onChangeText={setDueDay}
-              />
+              {/* Repeat Cycle */}
+              <Text style={styles.formLabel}>🔁 Repeat Cycle</Text>
+              <View style={styles.alertRow}>
+                {([
+                  { id: "monthly", label: "Monthly (Day)" },
+                  { id: "every28", label: "Every N Days" },
+                  { id: "first_friday", label: "Monthly Weekday" },
+                ] as const).map(opt => {
+                  const active = cycleType === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[styles.alertChip, active && { backgroundColor: `${Colors.primary}30`, borderColor: Colors.primary }]}
+                      onPress={() => setCycleType(opt.id as ReminderCycle)}
+                    >
+                      <Text style={[styles.alertText, active && { color: Colors.primary }]}>{opt.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {cycleType === "monthly" && (
+                <>
+                  <Text style={styles.formLabel}>📅 Due Day of Month (1–31)</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    placeholder="e.g. 5"
+                    placeholderTextColor="#8E8E93"
+                    keyboardType="number-pad"
+                    value={dueDay}
+                    onChangeText={setDueDay}
+                  />
+                </>
+              )}
+
+              {cycleType === "every28" && (
+                <>
+                  <Text style={styles.formLabel}>🔢 Repeat Every (Days)</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    placeholder="e.g. 7, 14, 28"
+                    placeholderTextColor="#8E8E93"
+                    keyboardType="number-pad"
+                    value={intervalDays}
+                    onChangeText={setIntervalDays}
+                  />
+                  <Text style={styles.formLabel}>📅 Cycle Start Date</Text>
+                  <View style={styles.dateRow}>
+                    <TouchableOpacity style={styles.datePill} onPress={() => setShowCycleStart(true)}>
+                      <Text style={styles.datePillTxt}>📅 {cycleStartDate.toLocaleDateString()}</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {showCycleStart && (
+                    <DateTimePicker value={cycleStartDate} mode="date"
+                      display={Platform.OS === "ios" ? "inline" : "default"}
+                      onChange={(_, d) => { setShowCycleStart(false); if (d) setCycleStartDate(d); }} />
+                  )}
+                  <Text style={styles.cycleHint}>Next due date repeats every {intervalDays || "28"} days from this date.</Text>
+                </>
+              )}
+
+              {cycleType === "first_friday" && (
+                <>
+                  <Text style={styles.formLabel}>📅 Which Week?</Text>
+                  <View style={styles.alertRow}>
+                    {([
+                      { id: 1, label: "1st" },
+                      { id: 2, label: "2nd" },
+                      { id: 3, label: "3rd" },
+                      { id: 4, label: "4th" },
+                      { id: 5, label: "Last" },
+                    ]).map(opt => {
+                      const active = weekOrdinal === opt.id;
+                      return (
+                        <TouchableOpacity
+                          key={opt.id}
+                          style={[styles.alertChip, active && { backgroundColor: `${Colors.primary}30`, borderColor: Colors.primary }]}
+                          onPress={() => setWeekOrdinal(opt.id)}
+                        >
+                          <Text style={[styles.alertText, active && { color: Colors.primary }]}>{opt.label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <Text style={styles.formLabel}>📆 Day of Week</Text>
+                  <View style={styles.alertRow}>
+                    {WEEKDAY_NAMES.map((dayName, idx) => {
+                      const active = weekday === idx;
+                      return (
+                        <TouchableOpacity
+                          key={dayName}
+                          style={[styles.alertChip, active && { backgroundColor: `${Colors.primary}30`, borderColor: Colors.primary }]}
+                          onPress={() => setWeekday(idx)}
+                        >
+                          <Text style={[styles.alertText, active && { color: Colors.primary }]}>{dayName.slice(0, 3)}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <View style={styles.cycleHintCard}>
+                    <Text style={styles.cycleHint}>
+                      📅 Due on the {["First", "Second", "Third", "Fourth", "Last"][weekOrdinal - 1]} {WEEKDAY_NAMES[weekday]} of every month.
+                    </Text>
+                  </View>
+                </>
+              )}
 
               {/* Alerts */}
               <Text style={styles.formLabel}>⏰ Set Reminder Alert</Text>
-              <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
-                <TouchableOpacity
-                  style={[styles.alertChip, alertType === "on_day" && { backgroundColor: `${Colors.primary}15`, borderColor: Colors.primary }]}
-                  onPress={() => setAlertType("on_day")}
-                >
-                  <Text style={[styles.alertText, alertType === "on_day" && { color: Colors.primary }]}>
-                    On Due Day (9 AM)
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.alertChip, alertType === "2_days_before" && { backgroundColor: `${Colors.primary}15`, borderColor: Colors.primary }]}
-                  onPress={() => setAlertType("2_days_before")}
-                >
-                  <Text style={[styles.alertText, alertType === "2_days_before" && { color: Colors.primary }]}>
-                    2 Days Before (9 AM)
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.alertChip, alertType === "both" && { backgroundColor: `${Colors.primary}15`, borderColor: Colors.primary }]}
-                  onPress={() => setAlertType("both")}
-                >
-                  <Text style={[styles.alertText, alertType === "both" && { color: Colors.primary }]}>
-                    Both Alerts
-                  </Text>
-                </TouchableOpacity>
+              <View style={styles.alertRow}>
+                {([
+                  { id: "on_day", label: "On Due Day (9 AM)" },
+                  { id: "2_days_before", label: "2 Days Before (9 AM)" },
+                  { id: "both", label: "Both Alerts" },
+                  { id: "custom", label: "Custom Date" },
+                  { id: "none", label: "No Alert" },
+                ] as const).map(opt => {
+                  const active = alertType === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[styles.alertChip, active && { backgroundColor: `${Colors.primary}30`, borderColor: Colors.primary }]}
+                      onPress={() => setAlertType(opt.id as any)}
+                    >
+                      <Text style={[styles.alertText, active && { color: Colors.primary }]}>{opt.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
+
+              {alertType === "custom" && (
+                <>
+                  <View style={styles.dateRow}>
+                    <TouchableOpacity style={styles.datePill} onPress={() => setShowDate(true)}>
+                      <Text style={styles.datePillTxt}>📅 {date.toLocaleDateString()}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.datePill} onPress={() => setShowTime(true)}>
+                      <Text style={styles.datePillTxt}>🕐 {date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {showDate && (
+                    <DateTimePicker value={date} mode="date"
+                      display={Platform.OS === "ios" ? "inline" : "default"}
+                      onChange={(_, d) => { setShowDate(false); if (d) setDate(d); }} />
+                  )}
+                  {showTime && (
+                    <DateTimePicker value={date} mode="time"
+                      display={Platform.OS === "ios" ? "inline" : "default"}
+                      onChange={(_, d) => { setShowTime(false); if (d) setDate(d); }} />
+                  )}
+                </>
+              )}
 
               {/* Tenor / Installments Setup */}
               {(type === "emi" || type === "loan") && (
                 <>
                   <View style={styles.divider} />
                   <View style={{ marginBottom: 12 }}>
-                    <Text style={{ fontSize: 14, fontWeight: "800", color: "#1E293B" }}>🗓️ Tenor / Installments</Text>
-                    <Text style={{ fontSize: 11, color: "#64748B", fontWeight: "600", marginTop: 2 }}>For loans, insurance, EMIs with fixed end dates</Text>
+                    <Text style={{ fontSize: 14, fontWeight: "800", color: "#FFFFFF" }}>🗓️ Tenor / Installments</Text>
+                    <Text style={{ fontSize: 11, color: "#9CA3AF", fontWeight: "600", marginTop: 2 }}>For loans, insurance, EMIs with fixed end dates</Text>
                   </View>
 
                   <Text style={styles.formLabel}>🔢 Total Installments (Months)</Text>
                   <TextInput
                     style={styles.formInput}
                     placeholder="e.g. 12, 24, 36"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor="#8E8E93"
                     keyboardType="number-pad"
                     value={totalMonths}
                     onChangeText={setTotalMonths}
@@ -801,7 +1104,7 @@ export default function RemindersScreen() {
                   <TextInput
                     style={styles.formInput}
                     placeholder="e.g. 0, 3, 5"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor="#8E8E93"
                     keyboardType="number-pad"
                     value={paidMonthsInput}
                     onChangeText={setPaidMonthsInput}
@@ -832,9 +1135,9 @@ export default function RemindersScreen() {
 
               {/* Save */}
               <TouchableOpacity
-                style={[styles.saveBtn, { backgroundColor: Colors.primary, shadowColor: Colors.primary }, (!name || !amount || !dueDay || isSubmitting) && { opacity: 0.5 }]}
+                style={[styles.saveBtn, { backgroundColor: Colors.primary, shadowColor: Colors.primary }, (!name || !amount || (cycleType === "monthly" && !dueDay) || isSubmitting) && { opacity: 0.5 }]}
                 onPress={handleSave}
-                disabled={!name || !amount || !dueDay || isSubmitting}
+                disabled={!name || !amount || (cycleType === "monthly" && !dueDay) || isSubmitting}
               >
                 <Text style={styles.saveBtnTxt}>
                   {isSubmitting ? "Saving…" : editingId ? "Update Bill" : "Add Bill Reminder"}
@@ -881,20 +1184,23 @@ function BillCard({ rem, currency, isPaid, countdown, onPress, onMarkPaid, onDel
                 <Text style={[styles.typeBadgeTxt, { color }]}>{rem.type.toUpperCase()}</Text>
               </View>
             </View>
-            <Text style={[styles.cardAmount, { color: isPaid ? "#10B981" : color }]}>
-              {currency}{formatWithCommas(rem.amount)}
-            </Text>
-            <View style={styles.cardMetaRow}>
-              <Text style={styles.cardDueDay}>📅 {rem.dueDay}th every month</Text>
+            <View style={styles.cardAmountRow}>
+              <Text style={[styles.cardAmount, { color: isPaid ? "#10B981" : color }]}>
+                {currency}{formatWithCommas(rem.amount)}
+              </Text>
               {countdown ? (
-                <Text style={[
-                  styles.cardCountdown,
-                  isPaid ? { color: "#10B981" } : isOverdue ? { color: "#EF4444" } : { color: "#F59E0B" }
-                ]}>
-                  ⏰ {isPaid ? `Next: ${countdown}` : countdown}
+                <Text
+                  style={[
+                    styles.cardCountdown,
+                    isPaid ? { color: "#10B981" } : isOverdue ? { color: "#EF4444" } : { color: "#F59E0B" }
+                  ]}
+                  numberOfLines={1}
+                >
+                  {isPaid ? `Next: ${countdown}` : `⏰ ${countdown}`}
                 </Text>
               ) : null}
             </View>
+            <Text style={styles.cardDueDay} numberOfLines={1}>📅 {getCycleLabel(rem)}</Text>
             {/* EMI progress bar */}
             {rem.totalMonths && rem.totalMonths > 0 && (
               <View style={styles.emiRow}>
@@ -907,30 +1213,30 @@ function BillCard({ rem, currency, isPaid, countdown, onPress, onMarkPaid, onDel
           </View>
         </View>
 
-        {/* Bottom Actions Row */}
+        {/* Bottom Actions Row — solid buttons */}
         <View style={styles.cardActionsRow}>
           <TouchableOpacity
-            style={[styles.cardActionBtn, { borderColor: "#E2E8F0" }]}
+            style={[styles.cardActionBtn, { backgroundColor: "#6366F1" }]}
             onPress={(e) => { e.stopPropagation(); onPress(); }}
           >
-            <Eye size={13} color="#6366F1" />
-            <Text style={[styles.cardActionBtnTxt, { color: "#4F46E5" }]}>Progress</Text>
+            <Eye size={12} color="#FFF" />
+            <Text style={[styles.cardActionBtnTxt, { color: "#FFF" }]}>Progress</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.cardActionBtn, { borderColor: "#FEE2E2", backgroundColor: "#FEF2F2" }]}
+            style={[styles.cardActionBtn, { backgroundColor: "#EF4444" }]}
             onPress={(e) => { e.stopPropagation(); onDelete(); }}
           >
-            <Trash2 size={13} color="#EF4444" />
-            <Text style={[styles.cardActionBtnTxt, { color: "#DC2626" }]}>Delete</Text>
+            <Trash2 size={12} color="#FFF" />
+            <Text style={[styles.cardActionBtnTxt, { color: "#FFF" }]}>Delete</Text>
           </TouchableOpacity>
 
           {!isPaid && (
             <TouchableOpacity
-              style={[styles.cardActionBtn, { borderColor: color, backgroundColor: color }]}
+              style={[styles.cardActionBtn, { backgroundColor: color }]}
               onPress={(e) => { e.stopPropagation(); onMarkPaid(); }}
             >
-              <Check size={13} color="#FFF" />
+              <Check size={12} color="#FFF" />
               <Text style={[styles.cardActionBtnTxt, { color: "#FFF" }]}>Pay</Text>
             </TouchableOpacity>
           )}
@@ -941,8 +1247,8 @@ function BillCard({ rem, currency, isPaid, countdown, onPress, onMarkPaid, onDel
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
-  fullScreenContainer: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: "#34343B" },
+  fullScreenContainer: { flex: 1, backgroundColor: "#34343B" },
   fullScreenContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 34 },
 
   // Header
@@ -950,7 +1256,7 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
     paddingHorizontal: 20, paddingTop: 12, paddingBottom: 10,
   },
-  headerTitle: { fontSize: 26, fontWeight: "900", color: "#171717", letterSpacing: -0.5 },
+  headerTitle: { fontSize: 26, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.5 },
   headerSub: { fontSize: 13, color: "#9CA3AF", marginTop: 2 },
   addBtn: {
     width: 42, height: 42, borderRadius: 21,
@@ -960,25 +1266,57 @@ const styles = StyleSheet.create({
 
   scroll: { paddingHorizontal: 20 },
 
-  // Hero card
+  // Month picker + export row
+  monthPickerRow: {
+    flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12,
+  },
+  monthArrowBtn: {
+    width: 34, height: 34, borderRadius: 17,
+    alignItems: "center", justifyContent: "center",
+    backgroundColor: "#3F3F47",
+  },
+  monthArrowTxt: { fontSize: 20, fontWeight: "700", lineHeight: 24, marginTop: -2 },
+  monthPill: {
+    paddingHorizontal: 16, height: 34, borderRadius: 17,
+    alignItems: "center", justifyContent: "center",
+  },
+  monthPillText: { fontSize: 13, fontWeight: "800" },
+  exportBtn: {
+    width: 34, height: 34, borderRadius: 17,
+    alignItems: "center", justifyContent: "center",
+    backgroundColor: "#3F3F47",
+  },
+  exportBtnTxt: { fontSize: 15 },
+
+  // Upcoming bill hero card (white, compact, iOS smooth curve)
   heroCard: {
-    backgroundColor: "#FFF", borderRadius: 24, padding: 18, marginBottom: 14,
-    shadowColor: "#6366F1", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 14, elevation: 4,
+    backgroundColor: "#FFFFFF", borderRadius: 26, padding: 14, marginBottom: 12,
+    shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.07, shadowRadius: 18, elevation: 3,
     overflow: "hidden",
   },
   heroCardInner: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  heroLeft: { flex: 1, paddingRight: 8 },
-  heroTitle: { fontSize: 14, fontWeight: "800", color: "#F472B6", marginBottom: 4 },
-  heroName: { fontSize: 20, fontWeight: "900", color: "#171717", marginBottom: 12, letterSpacing: -0.5 },
-  heroStatsRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
-  heroStat: { alignItems: "flex-start" },
-  heroStatVal: { fontSize: 18, fontWeight: "900", color: "#F472B6" },
-  heroStatLabel: { fontSize: 11, color: "#9CA3AF", fontWeight: "600" },
-  heroStatDivider: { width: 1, height: 30, backgroundColor: "#F3F4F6", marginHorizontal: 16 },
-  heroBarBg: { height: 8, backgroundColor: "#F3F4F6", borderRadius: 4, overflow: "hidden", marginBottom: 6 },
-  heroBarFill: { height: 8, backgroundColor: "#10B981", borderRadius: 4 },
-  heroBarLabel: { fontSize: 12, color: "#9CA3AF" },
-  heroLottie: { width: 90, height: 90 },
+  heroLeft: { flex: 1, paddingRight: 6 },
+  heroTopRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 },
+  heroLabelPill: {
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8,
+    backgroundColor: "#F3F4F6",
+  },
+  heroLabel: { fontSize: 9, fontWeight: "800", color: "#6B7280", letterSpacing: 0.8 },
+  heroCountdownPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  heroCountdownTxt: { fontSize: 10, fontWeight: "800" },
+  heroName: { fontSize: 16, fontWeight: "900", color: "#171717", marginBottom: 8, letterSpacing: -0.3 },
+  heroStatsRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
+  heroStat: {
+    flex: 1, alignItems: "flex-start", backgroundColor: "#F8FAFC",
+    borderRadius: 12, paddingVertical: 6, paddingHorizontal: 9,
+    borderWidth: 1, borderColor: "#F1F5F9",
+  },
+  heroStatVal: { fontSize: 14, fontWeight: "900" },
+  heroStatLabel: { fontSize: 9, color: "#6B7280", fontWeight: "700", letterSpacing: 0.4, marginBottom: 1 },
+  heroBarBg: { height: 6, backgroundColor: "#F3F4F6", borderRadius: 4, overflow: "hidden", marginBottom: 4 },
+  heroBarFill: { height: 6, backgroundColor: "#10B981", borderRadius: 4 },
+  heroBarLabel: { fontSize: 10, color: "#6B7280", fontWeight: "600" },
+  heroLottie: { width: 58, height: 58 },
 
   // Filters
   filterScroll: { marginBottom: 14, marginHorizontal: -20 },
@@ -999,35 +1337,36 @@ const styles = StyleSheet.create({
 
   // Bill card
   card: {
-    backgroundColor: "#FFF", borderRadius: 18, marginBottom: 10,
+    backgroundColor: "#FFF", borderRadius: 20, marginBottom: 8,
     flexDirection: "row", alignItems: "center", overflow: "hidden",
-    shadowColor: "#000", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2,
+    shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
   },
-  cardPaid: { opacity: 0.7 },
+  cardPaid: { opacity: 0.75 },
   cardOverdue: { borderWidth: 1.5, borderColor: "#FEE2E2" },
   cardBar: { width: 4, alignSelf: "stretch" },
   cardMain: { flex: 1, flexDirection: "column" },
   cardInfoRow: { flexDirection: "row", alignItems: "center" },
   cardIcon: {
-    width: 44, height: 44, borderRadius: 22,
-    alignItems: "center", justifyContent: "center", margin: 12,
+    width: 36, height: 36, borderRadius: 18,
+    alignItems: "center", justifyContent: "center", margin: 9,
   },
-  cardIconText: { fontSize: 22 },
-  cardContent: { flex: 1, paddingVertical: 14, paddingRight: 8 },
-  cardTopRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
-  cardName: { flex: 1, fontSize: 15, fontWeight: "800", color: "#171717" },
+  cardIconText: { fontSize: 18 },
+  cardContent: { flex: 1, paddingVertical: 8, paddingRight: 8 },
+  cardTopRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
+  cardName: { flex: 1, fontSize: 14, fontWeight: "800", color: "#171717" },
   cardNamePaid: { textDecorationLine: "line-through", color: "#9CA3AF" },
-  typeBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  typeBadgeTxt: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
-  cardAmount: { fontSize: 18, fontWeight: "900", marginBottom: 6, letterSpacing: -0.5 },
+  typeBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  typeBadgeTxt: { fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
+  cardAmountRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 1 },
+  cardAmount: { fontSize: 15, fontWeight: "900", letterSpacing: -0.3 },
   cardMetaRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  cardDueDay: { fontSize: 11, color: "#9CA3AF", fontWeight: "600" },
-  cardCountdown: { fontSize: 11, color: "#F59E0B", fontWeight: "700" },
-  cardPaidBadge: { fontSize: 11, color: "#10B981", fontWeight: "700" },
-  emiRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
-  emiBarBg: { flex: 1, height: 5, backgroundColor: "#F3F4F6", borderRadius: 3, overflow: "hidden" },
-  emiBarFill: { height: 5, borderRadius: 3 },
-  emiText: { fontSize: 11, color: "#9CA3AF", fontWeight: "600" },
+  cardDueDay: { fontSize: 10, color: "#9CA3AF", fontWeight: "600" },
+  cardCountdown: { fontSize: 10, color: "#F59E0B", fontWeight: "700" },
+  cardPaidBadge: { fontSize: 10, color: "#10B981", fontWeight: "700" },
+  emiRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5 },
+  emiBarBg: { flex: 1, height: 4, backgroundColor: "#F3F4F6", borderRadius: 3, overflow: "hidden" },
+  emiBarFill: { height: 4, borderRadius: 3 },
+  emiText: { fontSize: 10, color: "#9CA3AF", fontWeight: "600" },
   markBtn: {
     borderWidth: 1.5, borderRadius: 12,
     paddingHorizontal: 12, paddingVertical: 8, marginRight: 12,
@@ -1036,24 +1375,22 @@ const styles = StyleSheet.create({
 
   cardActionsRow: {
     flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingBottom: 12,
-    paddingTop: 4,
+    gap: 6,
+    paddingHorizontal: 9,
+    paddingBottom: 8,
+    paddingTop: 0,
   },
   cardActionBtn: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 5,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    backgroundColor: "#FFF",
+    gap: 4,
+    paddingVertical: 6,
+    borderRadius: 14,
   },
   cardActionBtnTxt: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "800",
   },
 
@@ -1085,44 +1422,56 @@ const styles = StyleSheet.create({
   sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#E5E7EB", alignSelf: "center", marginTop: 12, marginBottom: 4 },
   sheetContent: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 16 },
   sheetTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
-  sheetTitle: { fontSize: 18, fontWeight: "800", color: "#171717" },
-  sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#F3F4F6", alignItems: "center", justifyContent: "center" },
-  sheetCloseTxt: { fontSize: 14, color: "#6B7280", fontWeight: "700" },
+  sheetTitle: { fontSize: 19, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.3 },
+  sheetClose: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" },
+  sheetCloseTxt: { fontSize: 14, color: "#FFFFFF", fontWeight: "700" },
 
-  formLabel: { fontSize: 13, fontWeight: "700", color: "#374151", marginBottom: 8 },
+  formLabel: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.8)", marginBottom: 8 },
   formInput: {
-    backgroundColor: "#F9FAFB", borderRadius: 14, padding: 14,
-    fontSize: 15, color: "#171717", fontWeight: "600", marginBottom: 16,
-    borderWidth: 1, borderColor: "#E5E7EB",
+    backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 18, padding: 15,
+    fontSize: 15, color: "#FFFFFF", fontWeight: "600", marginBottom: 16,
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.14)",
+  },
+
+  suggestChip: {
+    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1, borderColor: "rgba(255,255,255,0.14)",
+  },
+  suggestChipTxt: { fontSize: 12, fontWeight: "700", color: "#E5E7EB" },
+  cycleHint: { fontSize: 12, color: "#9CA3AF", fontWeight: "600", marginBottom: 16, marginTop: -6 },
+  cycleHintCard: {
+    backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 16, padding: 12,
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", marginBottom: 16,
   },
 
   typeRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
   typeChip: {
     flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
-    paddingVertical: 12, borderRadius: 14, backgroundColor: "#F9FAFB", borderWidth: 1.5, borderColor: "#F3F4F6",
+    paddingVertical: 12, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1.5, borderColor: "rgba(255,255,255,0.14)",
   },
   typeEmoji: { fontSize: 18 },
-  typeText: { fontSize: 13, fontWeight: "700", color: "#6B7280" },
+  typeText: { fontSize: 13, fontWeight: "700", color: "#CBD5E1" },
 
+  alertRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
   alertChip: {
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14,
-    backgroundColor: "#F9FAFB", borderWidth: 1.5, borderColor: "#F3F4F6",
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1.5, borderColor: "rgba(255,255,255,0.14)",
   },
   alertChipActive: {},
-  alertText: { fontSize: 12, fontWeight: "700", color: "#6B7280" },
-  alertTextActive: { color: "#6B7280" },
+  alertText: { fontSize: 12, fontWeight: "700", color: "#CBD5E1" },
+  alertTextActive: { color: "#FFFFFF" },
 
   dateRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
   datePill: {
-    flex: 1, backgroundColor: "#F9FAFB", borderRadius: 14, paddingVertical: 12,
-    alignItems: "center", borderWidth: 1.5, borderColor: "#F3F4F6",
+    flex: 1, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 16, paddingVertical: 12,
+    alignItems: "center", borderWidth: 1.5, borderColor: "rgba(255,255,255,0.14)",
   },
-  datePillTxt: { fontSize: 13, fontWeight: "700", color: "#374151" },
-  divider: { height: 1, backgroundColor: "#F3F4F6", marginVertical: 16 },
+  datePillTxt: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
+  divider: { height: 1, backgroundColor: "rgba(255,255,255,0.1)", marginVertical: 16 },
 
   saveBtn: {
-    borderRadius: 20, paddingVertical: 17, alignItems: "center",
-    shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10, elevation: 5,
+    borderRadius: 26, paddingVertical: 17, alignItems: "center",
+    shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 14, elevation: 5,
     marginTop: 8,
   },
   saveBtnTxt: { color: "#FFF", fontSize: 16, fontWeight: "800" },
@@ -1188,20 +1537,46 @@ const styles = StyleSheet.create({
   reportScrollContent: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 100,
+    paddingBottom: 160,
   },
   reportActionsContainer: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    flexDirection: "row",
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 14,
     backgroundColor: "#FFF",
     borderTopWidth: 1,
     borderColor: "#E2E8F0",
+  },
+  reportActionsBtns: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  payCountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  payCountLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#6B7280",
+  },
+  payCountChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "#E5E7EB",
+    backgroundColor: "#F8FAFC",
+  },
+  payCountTxt: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#6B7280",
   },
   reportActionBtn: {
     flex: 1,

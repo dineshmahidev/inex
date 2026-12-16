@@ -47,13 +47,13 @@ export default function PrivacyScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: Colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <ChevronLeft color={Colors.text} size={28} />
+            <ChevronLeft color="#FFFFFF" size={28} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: Colors.text }]}>Privacy Policy</Text>
+        <Text style={[styles.title, { color: "#FFFFFF" }]}>Privacy Policy</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={[styles.hero, { backgroundColor: Colors.primary + '10' }]}>
+          <View style={[styles.hero, { backgroundColor: Colors.card }]}>
               <ShieldCheck size={50} color={Colors.primary} />
               <Text style={[styles.heroTitle, { color: Colors.text }]}>Your Data, Your Control</Text>
               <Text style={[styles.heroSub, { color: Colors.textMuted }]}>Read how Tracksy protects your financial independence.</Text>

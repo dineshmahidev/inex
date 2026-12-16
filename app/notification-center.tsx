@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { useFocusEffect } from "@react-navigation/native";
+
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useDatabase } from "@/hooks/useDatabase";
@@ -59,12 +59,10 @@ export default function NotificationCenterScreen() {
     Animated.timing(fadeAnim, { toValue: 1, duration: 350, useNativeDriver: true }).start();
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      fadeAnim.setValue(0);
-      load();
-    }, [load])
-  );
+  useEffect(() => {
+    fadeAnim.setValue(0);
+    load();
+  }, [load]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -210,7 +208,7 @@ export default function NotificationCenterScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  container: { flex: 1, backgroundColor: "#34343B" },
 
   header: {
     flexDirection: "row",
@@ -227,7 +225,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F1F5F9",
     alignItems: "center", justifyContent: "center",
   },
-  headerTitle: { fontSize: 20, fontWeight: "900", color: "#1E293B", letterSpacing: -0.4 },
+  headerTitle: { fontSize: 20, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.4 },
   headerSub: { fontSize: 12, fontWeight: "700", marginTop: 1 },
   headerActions: { flexDirection: "row", gap: 6 },
   headerBtn: {

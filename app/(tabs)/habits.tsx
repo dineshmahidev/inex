@@ -7,21 +7,35 @@ import {
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
-import { useIsFocused } from "@react-navigation/native";
+
 import {
   Activity,
+  Apple,
   Bell,
   Book,
+  BookOpen,
+  Brain,
+  Brush,
   ChevronLeft,
   ChevronRight,
   Coffee,
+  Droplets,
   Download,
   Dumbbell,
   Edit2,
+  Footprints,
   Heart,
+  Laptop,
+  Leaf,
+  Moon,
+  Music,
+  Palette,
+  PenTool,
+  Pill,
   Plus,
   Share2,
   Smile,
+  Sprout,
   Star,
   Target,
   Trash2,
@@ -53,7 +67,12 @@ import { captureRef } from "react-native-view-shot";
 import { interstitialAdManager } from "@/utils/ads";
 
 const HABIT_ICONS: any = {
-  Zap, Activity, Heart, Smile, Trophy, Star, Coffee, Dumbbell, Book, Wallet,
+  droplets: Droplets, dumbbell: Dumbbell, footprints: Footprints, brain: Brain,
+  moon: Moon, book: BookOpen, apple: Apple, pill: Pill, wallet: Wallet,
+  palette: Palette, music: Music, pen: PenTool, laptop: Laptop, leaf: Leaf,
+  sprout: Sprout, smile: Smile, brush: Brush, target: Target, heart: Heart,
+  star: Star, zap: Zap, activity: Activity, trophy: Trophy, coffee: Coffee,
+  dumbbell2: Dumbbell, book2: Book,
 };
 
 const parseChallengeDays = (challenge?: string) => {
@@ -146,7 +165,6 @@ const SwipeToMark = ({ isDone, onToggle, color }: { isDone: boolean; onToggle: (
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function HabitsScreen() {
   const insets = useSafeAreaInsets();
-  const isFocused = useIsFocused();
   const shareCardRef = useRef<any>(null);
 
   const {
@@ -171,14 +189,6 @@ export default function HabitsScreen() {
 
   const [sharingHabit, setSharingHabit] = useState<any>(null);
   const [shareUserName, setShareUserName] = useState("Challenger");
-
-  // ─── FAB listener ──────────────────────────────────────────────────────────
-  React.useEffect(() => {
-    const sub = DeviceEventEmitter.addListener("fabPress", () => {
-      if (isFocused) handleOpenHabitModal();
-    });
-    return () => sub.remove();
-  }, [isFocused]);
 
   // ─── Handlers ──────────────────────────────────────────────────────────────
   const handleOpenHabitModal = (habit?: Habit) => {
@@ -274,18 +284,18 @@ export default function HabitsScreen() {
   const COLOR_OPTIONS = ["#FF7A00", "#EF4444", "#A855F7", "#3B82F6", "#10B981", "#F59E0B", "#EC4899", "#06B6D4"];
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: Colors.background }]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: "#34343B" }]}>
       {/* ── Header ── */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.title, { color: Colors.text }]}>Habits</Text>
-          <Text style={[styles.subtitle, { color: Colors.textMuted }]}>
+          <Text style={[styles.title, { color: "#FFFFFF" }]}>Habits</Text>
+          <Text style={[styles.subtitle, { color: "rgba(255,255,255,0.6)" }]}>
             {habits.length} habit{habits.length !== 1 ? "s" : ""} · {habits.filter(h => h.logs.includes(todayDateStr)).length} done today
           </Text>
         </View>
         <View style={[styles.streakBadge, { backgroundColor: Colors.primary + "20", borderColor: Colors.primary }]}>
           <Text style={[styles.streakText, { color: Colors.primary }]}>🔥 {Math.max(...habits.map(h => getHabitStreak(h.logs)), 0)}</Text>
-          <Text style={[styles.streakLabel, { color: Colors.textMuted }]}>BEST STREAK</Text>
+          <Text style={[styles.streakLabel, { color: "rgba(255,255,255,0.6)" }]}>BEST STREAK</Text>
         </View>
       </View>
 
@@ -318,8 +328,8 @@ export default function HabitsScreen() {
           habits.length === 0 ? (
             <View style={styles.empty}>
               <Activity size={72} color={Colors.primary} opacity={0.2} />
-              <Text style={[styles.emptyTitle, { color: Colors.text }]}>No Habits Yet</Text>
-              <Text style={[styles.emptySub, { color: Colors.textMuted }]}>Tap the + button to start building powerful daily routines.</Text>
+              <Text style={[styles.emptyTitle, { color: "#FFFFFF" }]}>No Habits Yet</Text>
+              <Text style={[styles.emptySub, { color: "rgba(255,255,255,0.6)" }]}>Tap the + button to start building powerful daily routines.</Text>
               <TouchableOpacity style={[styles.emptyBtn, { backgroundColor: Colors.primary }]} onPress={() => handleOpenHabitModal()}>
                 <Plus size={18} color="#FFF" />
                 <Text style={styles.emptyBtnText}>ADD FIRST HABIT</Text>
@@ -382,7 +392,7 @@ export default function HabitsScreen() {
           filteredHabits.length === 0 ? (
             <View style={styles.empty}>
               <Activity size={72} color={Colors.primary} opacity={0.2} />
-              <Text style={[styles.emptyTitle, { color: Colors.text }]}>No matching habits</Text>
+              <Text style={[styles.emptyTitle, { color: "#FFFFFF" }]}>No matching habits</Text>
             </View>
           ) : (
             filteredHabits.map(habit => {

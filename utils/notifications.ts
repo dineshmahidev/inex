@@ -48,6 +48,53 @@ export async function requestNotificationPermissions() {
   return finalStatus === 'granted';
 }
 
+// ── Cycle reminders (every 28 days / first Friday) ───────────────────────────
+// Schedules each upcoming due date as a one-time notification
+export const CYCLE_NOTIF_COUNT = 24;
+
+export async function scheduleCycleReminderNotifications(
+  id: string,
+  name: string,
+  amount: number,
+  dueDates: Date[],
+  alertType: 'on_day' | '2_days_before' | 'both'
+) {
+  await cancelReminderNotification(id);
+  const now = Date.now();
+  const sound = Platform.OS === 'ios' ? 'mixkit_bell_notification_933.wav' : 'mixkit_bell_notification_933';
+
+  const push = async (identifier: string, date: Date, isEarly: boolean) => {
+    if (date.getTime() <= now + 1000) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier,
+      content: {
+        title: isEarly ? 'Upcoming Payment 🔔' : 'Payment Due Today! 🔔',
+        body: isEarly
+          ? `Your ${name} payment (${amount.toLocaleString()}) is due in 2 days.`
+          : `Pay ${name} — ${amount.toLocaleString()} today. Don't miss it!`,
+        data: { id, type: 'reminder' },
+        sound,
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date,
+        channelId: Platform.OS === 'android' ? 'default' : undefined,
+      } as any,
+    });
+  };
+
+  for (let i = 0; i < dueDates.length; i++) {
+    const due = dueDates[i];
+    if (alertType === 'on_day' || alertType === 'both') {
+      await push(`${id}_c${i}`, due, false);
+    }
+    if (alertType === '2_days_before' || alertType === 'both') {
+      const early = new Date(due.getTime() - 2 * 86400000);
+      await push(`${id}_e${i}`, early, true);
+    }
+  }
+}
+
 // ── One-time scheduled reminder (custom date) ────────────────────────────────
 export async function scheduleReminderNotification(id: string, name: string, amount: number, date: Date) {
   if (date.getTime() <= Date.now() + 1000) return;
@@ -69,8 +116,7 @@ export async function scheduleReminderNotification(id: string, name: string, amo
 }
 
 // ── Monthly recurring reminder ───────────────────────────────────────────────
-// Uses DAILY trigger on Android (fires every day at 9 AM, app checks in notification body)
-// Uses CALENDAR trigger on iOS for true monthly repeat
+// Uses MONTHLY trigger on both Android and iOS (fires once a month at 9 AM)
 export async function scheduleMonthlyReminderNotification(
   id: string,
   name: string,
@@ -83,18 +129,6 @@ export async function scheduleMonthlyReminderNotification(
 
   const safeDay = (day: number) => Math.max(1, Math.min(28, day));
 
-  /** Returns the next date matching `day` at 09:00 */
-  const nextOccurrence = (day: number): Date => {
-    const d = safeDay(day);
-    const now = new Date();
-    let target = new Date(now.getFullYear(), now.getMonth(), d, 9, 0, 0, 0);
-    // If already passed this month, move to next month
-    if (target.getTime() <= now.getTime()) {
-      target = new Date(now.getFullYear(), now.getMonth() + 1, d, 9, 0, 0, 0);
-    }
-    return target;
-  };
-
   const schedule = async (day: number, isEarly: boolean) => {
     const notifId = isEarly ? `${id}_early` : id;
     const label   = isEarly ? 'Upcoming Payment 🔔' : 'Payment Due Today! 🔔';
@@ -102,49 +136,32 @@ export async function scheduleMonthlyReminderNotification(
       ? `Your ${name} payment (${amount.toLocaleString()}) is due in 2 days.`
       : `Pay ${name} — ${amount.toLocaleString()} today. Don't miss it!`;
 
-    if (Platform.OS === 'ios') {
-      // iOS: CALENDAR trigger fires monthly at exact day/time, survives app kill
-      await Notifications.scheduleNotificationAsync({
-        identifier: notifId,
-        content: {
-          title: label,
-          body,
-          data: { id, type: 'reminder' },
-          sound: 'mixkit_bell_notification_933.wav',
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
-          day: safeDay(day),
-          hour: 9,
-          minute: 0,
-          repeats: true,
-        } as any,
-      });
-    } else {
-      // Android: DAILY trigger at 09:00, survives app restart via RECEIVE_BOOT_COMPLETED
-      await Notifications.scheduleNotificationAsync({
-        identifier: notifId,
-        content: {
-          title: label,
-          body,
-          data: { id, type: 'reminder', dueDay: safeDay(day) },
-          sound: 'mixkit_bell_notification_933',
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DAILY,
-          hour: 9,
-          minute: 0,
-          channelId: 'default',
-        } as any,
-      });
-    }
+    await Notifications.scheduleNotificationAsync({
+      identifier: notifId,
+      content: {
+        title: label,
+        body,
+        data: { id, type: 'reminder', dueDay: safeDay(day) },
+        sound: Platform.OS === 'ios' ? 'mixkit_bell_notification_933.wav' : 'mixkit_bell_notification_933',
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.MONTHLY,
+        day: safeDay(day),
+        hour: 9,
+        minute: 0,
+        channelId: Platform.OS === 'android' ? 'default' : undefined,
+      } as any,
+    });
   };
 
   if (alertType === 'on_day' || alertType === 'both') {
     await schedule(dueDay, false);
   }
   if (alertType === '2_days_before' || alertType === 'both') {
-    await schedule(dueDay - 2, true);
+    // If dueDay is 1 or 2, "2 days before" falls in the previous month
+    const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+    const earlyDay = dueDay - 2 < 1 ? dueDay - 2 + daysInMonth : dueDay - 2;
+    await schedule(earlyDay, true);
   }
 }
 
@@ -256,4 +273,9 @@ export async function cancelReminderNotification(id: string) {
   await Notifications.cancelScheduledNotificationAsync(id + '_early');
   await Notifications.cancelScheduledNotificationAsync('habit_' + id);
   await Notifications.cancelScheduledNotificationAsync('vn_' + id);
+  // Cycle notifications (every 28 days / first Friday)
+  for (let i = 0; i < CYCLE_NOTIF_COUNT; i++) {
+    await Notifications.cancelScheduledNotificationAsync(`${id}_c${i}`);
+    await Notifications.cancelScheduledNotificationAsync(`${id}_e${i}`);
+  }
 }

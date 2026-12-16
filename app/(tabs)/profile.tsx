@@ -11,9 +11,11 @@ import {
   Dimensions,
   Image,
   Modal,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDatabase } from "@/hooks/useDatabase";
+import { shadows } from "@/constants/shadows";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 
@@ -22,7 +24,13 @@ const isImageUri = (str?: string | null) => {
   return str.startsWith("http") || str.startsWith("file://") || str.startsWith("content://") || str.includes("/");
 };
 
-import { Edit2, Shield, DollarSign, Database, Trash2, Check, Award, Flame, Calendar, Activity, Shirt, Camera } from "lucide-react-native";
+import { Edit2, Shield, DollarSign, Database, Upload, Trash2, Check, Award, Flame, Calendar, Activity, Shirt, Camera, FolderOpen, Save } from "lucide-react-native";
+import {
+  getPersistentDirUri,
+  requestPersistentFolder,
+  getFolderDisplayPath,
+  TRACKSY_FOLDER_NAME,
+} from "@/utils/persistentStorage";
 
 const { width } = Dimensions.get("window");
 
@@ -35,7 +43,40 @@ const AVATARS = [
 ];
 
 export default function ProfileScreen() {
-  const { habits, settings, setSettings, clearAllData, exportData, importData, Colors } = useDatabase();
+  const { habits, settings, setSettings, clearAllData, exportData, importData, saveToSafetyFile, Colors } = useDatabase();
+
+  const [storageFolder, setStorageFolder] = useState<string | null>(null);
+
+  useEffect(() => {
+    getPersistentDirUri().then(setStorageFolder);
+  }, []);
+
+  const handleChangeStorageFolder = async () => {
+    if (Platform.OS !== "android") {
+      Alert.alert("Not Available", "Changing the storage folder is supported on Android only.");
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const uri = await requestPersistentFolder();
+    if (!uri) return;
+    setStorageFolder(uri);
+    await saveToSafetyFile();
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    Alert.alert(
+      "Storage Folder Saved",
+      `Your backup is saved in:\n${getFolderDisplayPath(uri)}\n\nThe file stays on your phone even if you uninstall Tracksy.`
+    );
+  };
+
+  const handleSaveBackupNow = async () => {
+    if (!storageFolder) {
+      await handleChangeStorageFolder();
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await saveToSafetyFile();
+    Alert.alert("Backup Saved", "Your latest data is saved in the Tracksy folder.");
+  };
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(settings?.userName || "Kiro");
@@ -43,7 +84,7 @@ export default function ProfileScreen() {
 
   // Theme Selection States
   const [isThemeModalVisible, setIsThemeModalVisible] = useState(false);
-  const THEME_COLORS = ["#F472B6", "#FB923C", "#FBBF24", "#34D399", "#2DD4BF", "#60A5FA", "#A78BFA"];
+  const THEME_COLORS = ["#E84AAE", "#8B5CF6", "#27C6E8", "#FF6B5A", "#22C58B", "#F5B942", "#EF5350"];
 
   const handleSelectThemeColor = (color: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -355,6 +396,61 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Storage Location */}
+        <Text style={styles.sectionLabel}>Storage Location</Text>
+        <View style={styles.storageCard}>
+          <View style={styles.storageTop}>
+            <View style={[styles.storageIconBg, { backgroundColor: `${Colors.primary}22` }]}>
+              <FolderOpen size={22} color={Colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.storageTitle}>Tracksy Storage</Text>
+              <Text style={styles.storagePath} numberOfLines={2}>
+                {storageFolder ? getFolderDisplayPath(storageFolder) : "No folder selected"}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.storageBadge,
+                { backgroundColor: storageFolder ? "#22C58B22" : "#F59E0B22" },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.storageBadgeText,
+                  { color: storageFolder ? "#22C58B" : "#F59E0B" },
+                ]}
+              >
+                {storageFolder ? "Protected" : "Not set"}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.storageNote}>
+            Your data is saved as a backup file inside a folder named "{TRACKSY_FOLDER_NAME}".
+            The folder stays on your phone even after you uninstall the app.
+          </Text>
+
+          <View style={styles.storageActions}>
+            <TouchableOpacity
+              style={[styles.storageBtn, { backgroundColor: Colors.primary, shadowColor: Colors.primary }]}
+              onPress={handleChangeStorageFolder}
+              activeOpacity={0.85}
+            >
+              <FolderOpen size={16} color="#FFF" />
+              <Text style={styles.storageBtnText}>
+                {storageFolder ? "Change Folder" : "Choose Folder"}
+              </Text>
+            </TouchableOpacity>
+            {storageFolder ? (
+              <TouchableOpacity style={styles.storageBtnGhost} onPress={handleSaveBackupNow} activeOpacity={0.85}>
+                <Save size={16} color="#FFFFFF" />
+                <Text style={styles.storageBtnGhostText}>Save Now</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+
         {/* Data Management Group */}
         <Text style={styles.sectionLabel}>Data & Safety</Text>
         <View style={styles.settingsGroup}>
@@ -371,8 +467,8 @@ export default function ProfileScreen() {
           {/* Import */}
           <TouchableOpacity style={styles.settingsRow} onPress={handleImport}>
             <View style={styles.settingsRowLeft}>
-              <View style={styles.settingsIconBg}>
-                <Database size={22} color="#3B82F6" style={{ transform: [{ rotate: "180deg" }] }} />
+              <View style={[styles.settingsIconBg, { backgroundColor: "#3B82F620" }]}>
+                <Upload size={22} color="#3B82F6" />
               </View>
               <Text style={styles.settingsText}>Restore Database (Import)</Text>
             </View>
@@ -420,7 +516,7 @@ export default function ProfileScreen() {
               {/* Color Grid */}
               <View style={styles.themeColorGrid}>
                 {THEME_COLORS.map((color) => {
-                  const isActive = (settings?.themeColor || "#F472B6") === color;
+                  const isActive = (settings?.themeColor || "#E84AAE") === color;
                   return (
                     <TouchableOpacity
                       key={color}
@@ -441,18 +537,22 @@ export default function ProfileScreen() {
               {/* Preview Box */}
               <View style={styles.themePreviewContainer}>
                 <Text style={styles.themePreviewLabel}>Theme Preview</Text>
-                <View style={[styles.themePreviewCard, { borderColor: settings?.themeColor || "#F472B6" }]}>
+                <View style={[styles.themePreviewCard]}>
+                  {/* Sample card */}
+                  <View style={{ width: "100%", backgroundColor: "#FFFFFF", borderRadius: 12, padding: 10, marginBottom: 10 }}>
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: "#171717" }}>Sample Card</Text>
+                  </View>
                   {/* Mock Tab Bar Preview */}
                   <View style={styles.mockTabBar}>
                     <View style={styles.mockTabItem}>
-                      <Text style={{ fontSize: 16, color: settings?.themeColor || "#F472B6" }}>🏠</Text>
-                      <Text style={[styles.mockTabText, { color: settings?.themeColor || "#F472B6" }]}>Home</Text>
+                      <Text style={{ fontSize: 16, color: settings?.themeColor || "#E84AAE" }}>🏠</Text>
+                      <Text style={[styles.mockTabText, { color: settings?.themeColor || "#E84AAE" }]}>Home</Text>
                     </View>
                     <View style={styles.mockTabItem}>
                       <Text style={{ fontSize: 16, color: "#94A3B8" }}>📈</Text>
                       <Text style={[styles.mockTabText, { color: "#94A3B8" }]}>Progress</Text>
                     </View>
-                    <View style={[styles.mockTabItemCenter, { backgroundColor: settings?.themeColor || "#F472B6" }]}>
+                    <View style={[styles.mockTabItemCenter, { backgroundColor: settings?.themeColor || "#E84AAE" }]}>
                       <Text style={{ fontSize: 18, color: "#FFF", fontWeight: "900" }}>+</Text>
                     </View>
                     <View style={styles.mockTabItem}>
@@ -469,7 +569,7 @@ export default function ProfileScreen() {
 
               {/* Apply Button */}
               <TouchableOpacity
-                style={[styles.themeApplyBtn, { backgroundColor: settings?.themeColor || "#F472B6", shadowColor: settings?.themeColor || "#F472B6" }]}
+                style={[styles.themeApplyBtn, { backgroundColor: settings?.themeColor || "#E84AAE", shadowColor: settings?.themeColor || "#E84AAE" }]}
                 onPress={() => {
                   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   setIsThemeModalVisible(false);
@@ -487,7 +587,7 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAFAFA" },
+  container: { flex: 1, backgroundColor: "#34343B" },
   header: {
     paddingHorizontal: 24,
     paddingTop: 20,
@@ -496,24 +596,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  headerTitle: { fontSize: 26, fontWeight: "900", color: "#171717", letterSpacing: -0.5 },
+  headerTitle: { fontSize: 26, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.5 },
   headerRightBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   scrollContent: { paddingHorizontal: 24, paddingTop: 10 },
   
   // User Card Layout
   userCard: {
-    backgroundColor: "#FFF",
-    borderRadius: 24,
+    backgroundColor: "#34343B",
+    borderRadius: 16,
     padding: 24,
     alignItems: "center",
     marginBottom: 28,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.03,
-    shadowRadius: 10,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: "rgba(243, 244, 246, 0.8)",
+    borderColor: "rgba(255,255,255,0.18)",
   },
   avatarContainer: {
     width: 90,
@@ -539,7 +634,7 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 44 },
   
   profileInfoSection: { alignItems: "center" },
-  userNameText: { fontSize: 22, fontWeight: "900", color: "#171717", marginBottom: 6 },
+  userNameText: { fontSize: 22, fontWeight: "900", color: "#FFFFFF", marginBottom: 6 },
   editNameBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
   editNameBtnText: { fontSize: 12, fontWeight: "700" },
   
@@ -598,17 +693,12 @@ const styles = StyleSheet.create({
   statsGrid: { flexDirection: "row", gap: 12, marginBottom: 28 },
   statCard: {
     flex: 1,
-    backgroundColor: "#FFF",
-    borderRadius: 20,
+    backgroundColor: "#34343B",
+    borderRadius: 16,
     padding: 16,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    elevation: 1,
     borderWidth: 1,
-    borderColor: "rgba(243, 244, 246, 0.8)",
+    borderColor: "rgba(255,255,255,0.18)",
   },
   statIconCircle: {
     width: 40,
@@ -618,23 +708,75 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 10,
   },
-  statVal: { fontSize: 22, fontWeight: "900", color: "#171717", marginBottom: 2 },
-  statSub: { fontSize: 10, color: "#9CA3AF", fontWeight: "600" },
+  statVal: { fontSize: 22, fontWeight: "900", color: "#FFFFFF", marginBottom: 2 },
+  statSub: { fontSize: 10, color: "rgba(255,255,255,0.6)", fontWeight: "600" },
   
+  // Storage Location Card
+  storageCard: {
+    backgroundColor: "#34343B",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
+  },
+  storageTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  storageIconBg: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  storageTitle: { fontSize: 15, fontWeight: "800", color: "#FFFFFF" },
+  storagePath: { fontSize: 11, fontWeight: "600", color: "rgba(255,255,255,0.55)", marginTop: 2 },
+  storageBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
+  storageBadgeText: { fontSize: 10, fontWeight: "800" },
+  storageNote: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: "rgba(255,255,255,0.6)",
+    lineHeight: 17,
+    marginTop: 12,
+  },
+  storageActions: { flexDirection: "row", gap: 10, marginTop: 14 },
+  storageBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  storageBtnText: { fontSize: 13, fontWeight: "800", color: "#FFF" },
+  storageBtnGhost: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
+  },
+  storageBtnGhostText: { fontSize: 13, fontWeight: "800", color: "#FFFFFF" },
+
   // Settings Groups
   settingsGroup: {
-    backgroundColor: "#FFF",
-    borderRadius: 24,
+    backgroundColor: "#34343B",
+    borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 4,
     marginBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    elevation: 1,
     borderWidth: 1,
-    borderColor: "rgba(243, 244, 246, 0.8)",
+    borderColor: "rgba(255,255,255,0.18)",
   },
   settingsRow: {
     flexDirection: "row",
@@ -652,8 +794,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  settingsText: { fontSize: 14, fontWeight: "700", color: "#1E293B" },
-  settingsValue: { fontSize: 14, fontWeight: "700", color: "#64748B" },
+  settingsText: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
+  settingsValue: { fontSize: 14, fontWeight: "700", color: "rgba(255,255,255,0.6)" },
   avatarImage: {
     width: 84,
     height: 84,
@@ -661,20 +803,20 @@ const styles = StyleSheet.create({
   },
 
   // Theme Modal Styling
-  themeModalContainer: { flex: 1, backgroundColor: "#FFFFFF" },
+  themeModalContainer: { flex: 1, backgroundColor: "#34343B" },
   themeModalContent: { paddingHorizontal: 24, paddingTop: 20, flex: 1 },
   themeModalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
-  themeModalTitle: { fontSize: 20, fontWeight: "800", color: "#171717" },
-  themeModalClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#F3F4F6", alignItems: "center", justifyContent: "center" },
-  themeModalCloseTxt: { fontSize: 14, color: "#6B7280", fontWeight: "700" },
-  themeModalDesc: { fontSize: 14, color: "#6B7280", lineHeight: 20, marginBottom: 24 },
+  themeModalTitle: { fontSize: 20, fontWeight: "800", color: "#FFFFFF" },
+  themeModalClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" },
+  themeModalCloseTxt: { fontSize: 14, color: "#FFFFFF", fontWeight: "700" },
+  themeModalDesc: { fontSize: 14, color: "rgba(255,255,255,0.6)", lineHeight: 20, marginBottom: 24 },
   themeColorGrid: { flexDirection: "row", flexWrap: "wrap", gap: 14, justifyContent: "center", marginBottom: 32 },
   themeColorButton: { width: 54, height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center" },
   themeColorButtonActive: { borderWidth: 3, borderColor: "#1E293B" },
   themePreviewContainer: { flex: 1, justifyContent: "center", marginBottom: 40 },
   themePreviewLabel: { fontSize: 12, fontWeight: "800", color: "#94A3B8", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 12, textAlign: "center" },
-  themePreviewCard: { borderWidth: 2.5, borderRadius: 24, padding: 16, backgroundColor: "#FAFAFA", alignItems: "center", justifyContent: "center", height: 120 },
-  mockTabBar: { flexDirection: "row", width: "100%", height: 60, backgroundColor: "#FFF", borderRadius: 30, alignItems: "center", paddingHorizontal: 12, borderWidth: 1, borderColor: "#E5E7EB" },
+  themePreviewCard: { borderWidth: 1, borderRadius: 16, padding: 16, backgroundColor: "#34343B", alignItems: "center", justifyContent: "center", height: 120, borderColor: "rgba(255,255,255,0.18)" },
+  mockTabBar: { flexDirection: "row", width: "100%", height: 60, backgroundColor: "#34343B", borderRadius: 22, alignItems: "center", paddingHorizontal: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)" },
   mockTabItem: { flex: 1, alignItems: "center", justifyContent: "center" },
   mockTabItemCenter: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", marginHorizontal: 4 },
   mockTabText: { fontSize: 8, fontWeight: "800", marginTop: 2, textTransform: "uppercase" },

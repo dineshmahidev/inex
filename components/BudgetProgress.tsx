@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Colors, Currency, formatWithCommas } from '@/constants/theme';
+import { Fonts } from '@/constants/fonts';
 import { NeoCard } from './NeoCard';
 
 interface BudgetProgressProps {
@@ -45,12 +46,12 @@ const styles = StyleSheet.create({
   title: {
     color: Colors.text,
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: Fonts.bold,
   },
   amount: {
     color: Colors.textMuted,
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: Fonts.semiBold,
   },
   progressBg: {
     height: 16,
@@ -72,6 +73,6 @@ const styles = StyleSheet.create({
   footerText: {
     color: Colors.textMuted,
     fontSize: 12,
-    fontWeight: '500',
+    fontFamily: Fonts.medium,
   },
 });

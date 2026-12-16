@@ -7,6 +7,10 @@
     "icon": "./assets/tracksy_logo.png",
     "scheme": "flowledger",
     "userInterfaceStyle": "automatic",
+    "androidStatusBar": {
+      "barStyle": "light-content",
+      "backgroundColor": "#00000000"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.dineshmahidev.tracksy"
@@ -41,7 +45,7 @@
         {
           "image": "./assets/splash_logo.png",
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#1E1B2E"
         }
       ],
       "@react-native-community/datetimepicker",

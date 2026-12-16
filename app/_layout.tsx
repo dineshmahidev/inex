@@ -11,6 +11,15 @@ import { requestNotificationPermissions, initNotifications } from '@/utils/notif
 import { saveNotification } from '@/utils/notificationStore';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AnimatedSplash from '@/components/AnimatedSplash';
+import { Text as RNText, TextInput as RNTextInput } from 'react-native';
+
+// Apply the design-system font globally so every screen uses Plus Jakarta Sans.
+(RNText as any).defaultProps = (RNText as any).defaultProps || {};
+(RNText as any).defaultProps.style = [{ fontFamily: 'PlusJakartaSans_400Regular' }];
+(RNTextInput as any).defaultProps = (RNTextInput as any).defaultProps || {};
+(RNTextInput as any).defaultProps.style = [{ fontFamily: 'PlusJakartaSans_400Regular' }];
+import { useFonts, Poppins_100Thin, Poppins_200ExtraLight, Poppins_300Light, Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold, Poppins_900Black } from '@expo-google-fonts/poppins';
+import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -37,6 +46,22 @@ function resolveRoute(data: Record<string, any> | undefined): string | null {
 
 function AppContent() {
   const { isLoading, Colors } = useDatabase();
+  const [fontsLoaded, fontError] = useFonts({
+    Poppins_100Thin,
+    Poppins_200ExtraLight,
+    Poppins_300Light,
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
+    Poppins_800ExtraBold,
+    Poppins_900Black,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
   const router = useRouter();
   const [dbReady, setDbReady]       = useState(false);
   const [animDone, setAnimDone]     = useState(false);
@@ -110,7 +135,7 @@ function AppContent() {
   }, [Colors?.background]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setMinSplashDone(true), 10000);
+    const timer = setTimeout(() => setMinSplashDone(true), 2500);
     return () => clearTimeout(timer);
   }, []);
 
@@ -123,7 +148,7 @@ function AppContent() {
     return () => clearTimeout(fallback);
   }, []);
 
-  const showSplash = !animDone || !dbReady;
+  const showSplash = !animDone || !dbReady || (!fontsLoaded && !fontError);
   if (showSplash) {
     return <AnimatedSplash ready={dbReady} onFinish={() => setAnimDone(true)} color={Colors.primary} />;
   }
@@ -146,7 +171,7 @@ function AppContent() {
         <Stack.Screen name="manifestation" />
         <Stack.Screen name="notification-center" />
       </Stack>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
     </ThemeProvider>
   );
 }

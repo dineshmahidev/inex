@@ -91,7 +91,7 @@ export default function PortfolioScreen() {
       {/* Premium Neubrutalist Screen Header */}
       <View style={[styles.header, { paddingTop: insets.top }]}>
         <View>
-          <Text style={[styles.title, { color: Colors.text }]}>Portfolio Detail</Text>
+          <Text style={[styles.title, { color: "#FFFFFF" }]}>Portfolio Detail</Text>
           <Text style={[styles.subTitle, { color: Colors.textMuted }]}>
             HISTORICAL AUDIT & ANALYSIS
           </Text>

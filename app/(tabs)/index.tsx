@@ -1,8 +1,8 @@
 import { useDatabase } from "@/hooks/useDatabase";
-import { useIsFocused, useFocusEffect } from "@react-navigation/native";
+import { shadows } from "@/constants/shadows";
 import { useRouter } from "expo-router";
-import { Bell, Sparkles, Plus, Check, Share2 } from "lucide-react-native";
-import React, { useEffect, useMemo, useState, useRef, useCallback } from "react";
+import { Bell, Sparkles, Plus, Check, Share2, ListTodo, Target, Notebook, Mic, Wallet, TrendingUp, Droplets, Dumbbell, Footprints, Brain, Moon, BookOpen, Apple, Pill, Palette, Music, PenTool, Laptop, Leaf, Sprout, Smile, Brush, Heart, Star, Zap } from "lucide-react-native";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   DeviceEventEmitter,
   Dimensions,
@@ -14,6 +14,7 @@ import {
   View,
   PanResponder,
   Animated,
+  AppState,
   Modal,
   FlatList,
   Platform,
@@ -34,6 +35,14 @@ import CartoonToothLottie from "@/assets/Cartoon Tooth Character.json";
 import { getUnreadCount } from "@/utils/notificationStore";
 
 const { width } = Dimensions.get("window");
+
+const HABIT_ICON_MAP: Record<string, any> = {
+  droplets: Droplets, dumbbell: Dumbbell, footprints: Footprints, brain: Brain,
+  moon: Moon, book: BookOpen, apple: Apple, pill: Pill, wallet: Wallet,
+  palette: Palette, music: Music, pen: PenTool, laptop: Laptop, leaf: Leaf,
+  sprout: Sprout, smile: Smile, brush: Brush, target: Target, heart: Heart,
+  star: Star, zap: Zap,
+};
 
 const lottieCache: Record<string, any> = {};
 
@@ -238,18 +247,26 @@ const getHabitLottieTheme = (habit: any): "meditation" | "drink" | "running" | "
 export default function TracksyHomeScreen() {
   const router = useRouter();
   const { habits, settings, updateHabit, Colors } = useDatabase();
-  const isFocused = useIsFocused();
   const today = new Date().toISOString().slice(0, 10);
 
   // Notification badge count
   const [unreadCount, setUnreadCount] = useState(0);
   const [showViewAll, setShowViewAll] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      getUnreadCount().then(setUnreadCount);
-    }, [])
-  );
+  // Refresh unread notification count on mount and when app returns to foreground.
+  // (Avoid react-navigation hooks here: this screen can mount before the
+  // navigator's navigation context is ready, which crashes on Android.)
+  useEffect(() => {
+    let mounted = true;
+    const refresh = () => {
+      getUnreadCount().then((c) => { if (mounted) setUnreadCount(c); }).catch(() => {});
+    };
+    refresh();
+    const sub = AppState.addEventListener("change", (state: any) => {
+      if (state === "active") refresh();
+    });
+    return () => { mounted = false; sub.remove(); };
+  }, []);
 
   // Celebration States
   const [celebrationVisible, setCelebrationVisible] = useState(false);
@@ -461,9 +478,9 @@ export default function TracksyHomeScreen() {
           />
         </Svg>
         <View style={{ position: "absolute", alignItems: "center" }}>
-          <Text style={{ fontSize: 10, color: "#666", fontWeight: "600", marginBottom: -2 }}>Current Streak</Text>
-          <Text style={{ fontSize: 32, fontWeight: "900", color: "#171717", letterSpacing: -1 }}>{value}</Text>
-          <Text style={{ fontSize: 12, color: "#666", marginTop: -4 }}>days</Text>
+          <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.6)", fontWeight: "600", marginBottom: -2 }}>Current Streak</Text>
+          <Text style={{ fontSize: 32, fontWeight: "900", color: "#FFFFFF", letterSpacing: -1 }}>{value}</Text>
+          <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: -4 }}>days</Text>
         </View>
       </View>
     );
@@ -577,7 +594,7 @@ export default function TracksyHomeScreen() {
             style={styles.bellBtn}
             activeOpacity={0.75}
           >
-            <Bell size={22} color="#171717" />
+            <Bell size={22} color="#FFFFFF" />
             {unreadCount > 0 && (
               <View style={[styles.bellBadge, { backgroundColor: Colors.primary }]}>
                 <Text style={styles.bellBadgeText}>
@@ -642,6 +659,32 @@ export default function TracksyHomeScreen() {
         })()}
 
         <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Quick Access</Text>
+        </View>
+        <View style={styles.featureGrid}>
+          {[
+            { label: "Notes", icon: Notebook, route: "/notes", color: "#6366F1" },
+            { label: "Income & Expense", icon: Wallet, route: "/(tabs)/history", color: "#059669" },
+            { label: "Reminders", icon: Bell, route: "/(tabs)/reminders", color: "#F59E0B" },
+          ].map((f) => {
+            const Icon = f.icon;
+            return (
+              <TouchableOpacity
+                key={f.label}
+                style={styles.featureCard}
+                activeOpacity={0.85}
+                onPress={() => router.push(f.route as any)}
+              >
+                <View style={[styles.featureIcon, { backgroundColor: f.color + "18" }]}>
+                  <Icon size={20} color={f.color} strokeWidth={2} />
+                </View>
+                <Text style={[styles.featureLabel, { color: "#FFFFFF" }]}>{f.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Today's Habits</Text>
           <TouchableOpacity onPress={() => setShowViewAll(true)}>
             <Text style={[styles.editButton, { color: Colors.primary }]}>View All</Text>
@@ -664,7 +707,10 @@ export default function TracksyHomeScreen() {
                     onPress={() => router.push(`/habit/${habit.id}` as any)}
                   >
                     <View style={styles.habitIconContainer}>
-                      <Text style={styles.habitIcon}>{habit.icon || "✨"}</Text>
+                      {(() => {
+                        const Icon = HABIT_ICON_MAP[(habit.icon || "").toLowerCase()];
+                        return Icon ? <Icon size={22} color={habit.color || "#F472B6"} /> : <Text style={styles.habitIcon}>{habit.icon || "✨"}</Text>;
+                      })()}
                     </View>
                     <View style={styles.habitInfo}>
                       <Text style={styles.habitName}>{habit.name}</Text>
@@ -826,7 +872,7 @@ export default function TracksyHomeScreen() {
                 <View style={[styles.celebrationTopSection, { marginTop: 10 }]}>
                   <Text style={styles.celebrationTitle}>Habit Completed!</Text>
                   <Text style={styles.celebrationHabitName}>
-                    {celebrationHabit.icon} {celebrationHabit.name}
+                    {(() => { const Icon = HABIT_ICON_MAP[(celebrationHabit.icon || "").toLowerCase()]; return Icon ? <Icon size={20} color={celebrationHabit.color || "#F472B6"} /> : celebrationHabit.icon; })()} {celebrationHabit.name}
                   </Text>
                 </View>
 
@@ -1182,39 +1228,43 @@ export default function TracksyHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#FAFAFA" },
+  safeArea: { flex: 1, backgroundColor: "#34343B" },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 24, paddingTop: 20, paddingBottom: 10 },
   headerLeft: { flexDirection: "row", alignItems: "center", gap: 4 },
-  logoText: { fontSize: 26, fontWeight: "900", color: "#171717", letterSpacing: -0.5 },
+  logoText: { fontSize: 26, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.5 },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 16 },
-  streakBadge: { backgroundColor: "#FFF", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
+  streakBadge: { backgroundColor: "#FFF", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, ...shadows.soft },
   streakBadgeText: { fontSize: 14, fontWeight: "700", color: "#171717" },
-  scrollContent: { paddingHorizontal: 24, paddingTop: 10 },
-  heroSection: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 30, minHeight: 240 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 10 },
+  heroSection: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16, minHeight: 150, backgroundColor: "#34343B", borderRadius: 16, padding: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)" },
   heroLeft: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
-  speechBubble: { backgroundColor: "#FFF", padding: 12, borderRadius: 16, marginBottom: 10, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 12, elevation: 3, maxWidth: 160 },
+  speechBubble: { backgroundColor: "#FFF", padding: 12, borderRadius: 16, marginBottom: 10, ...shadows.card, maxWidth: 160 },
   speechText: { fontSize: 12, color: "#4B5563", lineHeight: 16 },
   speechBold: { fontWeight: "700", color: "#171717", fontSize: 13 },
   speechTail: { position: "absolute", bottom: -8, right: 40, width: 0, height: 0, borderLeftWidth: 8, borderRightWidth: 8, borderTopWidth: 10, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: "#FFF" },
   dragonImage: { width: 140, height: 160 },
   heroRight: { alignItems: "center", justifyContent: "center", width: 140 },
-  bestStreakText: { marginTop: 12, fontSize: 12, fontWeight: "600", color: "#6B7280" },
+  bestStreakText: { marginTop: 12, fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.7)" },
   sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
-  sectionTitle: { fontSize: 18, fontWeight: "800", color: "#171717" },
+  sectionTitle: { fontSize: 18, fontWeight: "800", color: "#FFFFFF" },
   editButton: { fontSize: 14, fontWeight: "600", color: "#F472B6" },
   habitList: { gap: 16 },
+  featureGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 24 },
+  featureCard: { width: (width - 48 - 24) / 3, backgroundColor: "#34343B", borderRadius: 12, padding: 10, flexDirection: "column", alignItems: "center", gap: 6, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)" },
+  featureIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  featureLabel: { fontSize: 11, fontWeight: "700", color: "#FFFFFF", textAlign: "center" },
   
   // Custom Slidable Cards
-  habitCard: { backgroundColor: "#FFF", borderRadius: 24, padding: 16, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.04, shadowRadius: 12, elevation: 2 },
+  habitCard: { backgroundColor: "#34343B", borderRadius: 16, padding: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)" },
   habitCardTop: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
   habitCardBottom: { width: "100%", marginTop: 4 },
   
   habitIconContainer: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#F9FAFB", alignItems: "center", justifyContent: "center", marginRight: 16 },
   habitIcon: { fontSize: 20 },
   habitInfo: { flex: 1 },
-  habitName: { fontSize: 15, fontWeight: "700", color: "#171717", marginBottom: 4 },
-  habitReminder: { fontSize: 11, color: "#6B7280", fontWeight: "700", marginBottom: 2 },
-  habitProgressText: { fontSize: 12, color: "#6B7280", marginBottom: 8, fontWeight: "500" },
+  habitName: { fontSize: 15, fontWeight: "700", color: "#FFFFFF", marginBottom: 4 },
+  habitReminder: { fontSize: 11, color: "rgba(255,255,255,0.6)", fontWeight: "700", marginBottom: 2 },
+  habitProgressText: { fontSize: 12, color: "rgba(255,255,255,0.6)", marginBottom: 8, fontWeight: "500" },
   progressBarContainer: { height: 6, backgroundColor: "#F3F4F6", borderRadius: 3, overflow: "hidden" },
   progressBarFill: { height: "100%", borderRadius: 3 },
   
@@ -1251,25 +1301,22 @@ const styles = StyleSheet.create({
   sliderTrackCompleted: { height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", shadowColor: "#10B981", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 6, elevation: 2 },
   sliderCompletedText: { fontSize: 12, fontWeight: "800", color: "#FFF" },
   
-  addHabitButton: { backgroundColor: "#F472B6", borderRadius: 24, paddingVertical: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 24, shadowColor: "#F472B6", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 4 },
+  addHabitButton: { backgroundColor: "#F472B6", borderRadius: 999, paddingVertical: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 24, ...shadows.brand },
   addHabitText: { color: "#FFF", fontSize: 16, fontWeight: "700" },
   emptyText: { textAlign: "center", color: "#9CA3AF", marginTop: 20, fontStyle: "italic" },
   weekStrip: {
     flexDirection: "row",
     justifyContent: "space-between",
-    backgroundColor: "#FFF",
+    backgroundColor: "#34343B",
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 1,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
   },
   weekDayCol: { alignItems: "center", gap: 8 },
-  weekDayLabel: { fontSize: 12, fontWeight: "700", color: "#9CA3AF" },
+  weekDayLabel: { fontSize: 12, fontWeight: "700", color: "rgba(255,255,255,0.6)" },
   weekDayDot: {
     width: 30,
     height: 30,

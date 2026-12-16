@@ -2,6 +2,9 @@ import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { Colors as StaticColors } from '@/constants/theme';
 import { useDatabase } from '@/hooks/useDatabase';
+import { radius } from '@/constants/radius';
+import { spacing } from '@/constants/spacing';
+import { shadows } from '@/constants/shadows';
 
 interface NeoCardProps {
   children: React.ReactNode;
@@ -11,7 +14,7 @@ interface NeoCardProps {
 export function NeoCard({ children, style }: NeoCardProps) {
   const { Colors } = useDatabase();
   return (
-    <View style={[styles.card, { backgroundColor: Colors.card, borderColor: Colors.border, shadowColor: Colors.border }, style]}>
+    <View style={[styles.card, { backgroundColor: Colors.card }, style]}>
       {children}
     </View>
   );
@@ -20,14 +23,9 @@ export function NeoCard({ children, style }: NeoCardProps) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: StaticColors.card,
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 2.5,
-    borderColor: StaticColors.border,
-    shadowColor: StaticColors.border,
-    shadowOffset: { width: 4, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 0,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    borderWidth: 0,
+    ...shadows.card,
   },
 });

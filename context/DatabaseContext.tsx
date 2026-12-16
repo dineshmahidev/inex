@@ -33,6 +33,7 @@ export interface Transaction {
   categoryId: string;
   note: string;
   date: string;
+  reminderId?: string; // linked bill reminder (if any)
 }
 
 export interface Reminder {
@@ -41,7 +42,13 @@ export interface Reminder {
   amount: number;
   dueDay: number; // 1-31
   type: 'loan' | 'emi' | 'bill';
+  cycleType?: 'monthly' | 'every28' | 'first_friday'; // repeat cycle
+  cycleStart?: string; // ISO start date for every N days cycle
+  intervalDays?: number; // every N days (default 28)
+  weekOrdinal?: number; // 1=first, 2=second, 3=third, 4=fourth, 5=last
+  weekday?: number; // 0=Sunday ... 6=Saturday (default 5=Friday)
   lastPaidMonth?: string; // YYYY-MM
+  lastPaidDate?: string; // ISO date of last payment
   totalMonths?: number;
   paidMonths?: number;
   alertType?: 'on_day' | '2_days_before' | 'both' | 'none' | 'custom';
@@ -80,6 +87,7 @@ export interface Todo {
   date?: string;
   time?: string;
   reminderDate?: string;
+  createdAt?: string;
 }
 
 export interface Habit {
@@ -128,7 +136,7 @@ interface DatabaseContextType {
   updateTransaction: (id: string, tx: Partial<Transaction>) => Promise<void>;
   deleteTransaction: (id: string) => void;
   deleteTransactions: (ids: string[]) => void;
-  markReminderPaid: (id: string, trackAsExpense?: boolean, manualDate?: string) => Promise<void>;
+  markReminderPaid: (id: string, trackAsExpense?: boolean, manualDate?: string, count?: number) => Promise<void>;
   addReminder: (rem: Omit<Reminder, 'id'>) => void;
   updateReminder: (id: string, rem: Partial<Reminder>) => Promise<void>;
   deleteReminder: (id: string) => void;
@@ -176,7 +184,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     userName: 'Guest',
     userImage: null,
     hasOnboarded: false,
-    themeColor: '#F472B6', // Default pink
+    themeColor: '#E84AAE', // Default brand pink
     hasSeenTour: false
   });
 
@@ -185,7 +193,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   const baseColors = settings.theme === 'light' ? Theme.light : Theme.dark;
   const Colors = useMemo(() => {
-    const primaryColor = settings.themeColor || "#F472B6";
+    const primaryColor = settings.themeColor || "#E84AAE";
     return {
       ...baseColors,
       primary: primaryColor,
@@ -417,7 +425,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { load(); }, []);
 
   const addTransaction = async (tx: Omit<Transaction, 'id'>) => {
-    const newTx = { ...tx, id: Date.now().toString() };
+    const newTx = { ...tx, id: `${Date.now()}_${Math.floor(Math.random() * 10000)}` };
     const updated = [newTx, ...transactions];
     setTransactions(updated);
     await AsyncStorage.setItem(KEYS.DATA, JSON.stringify(updated));
@@ -441,23 +449,29 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(KEYS.DATA, JSON.stringify(updated));
   };
 
-  const markReminderPaid = async (id: string, trackAsExpense: boolean = true, manualDate?: string) => {
+  const markReminderPaid = async (id: string, trackAsExpense: boolean = true, manualDate?: string, count: number = 1) => {
     const currentMonth = new Date().toISOString().slice(0, 7);
     const rem = reminders.find(r => r.id === id);
     if (!rem) return;
+    const payCount = Math.max(1, Math.floor(count || 1));
     // Allow multiple payments if it's a tenure-based reminder (totalMonths exists)
-    if (!rem.totalMonths && rem.lastPaidMonth === currentMonth) return;
+    // or a cycle-based reminder (every 28 days / first Friday)
+    const isCycleReminder = rem.cycleType === 'every28' || rem.cycleType === 'first_friday';
+    if (!rem.totalMonths && !isCycleReminder && rem.lastPaidMonth === currentMonth) return;
     
     const updatedReminders = reminders.map(r => {
       if (r.id !== id) return r;
       
-      const newPaidCount = (r.paidMonths || 0) + 1;
+      const newPaidCount = (r.paidMonths || 0) + payCount;
       const isDone = r.totalMonths ? newPaidCount >= r.totalMonths : false;
-      const newHistory = [...(r.paymentHistory || []), { date: manualDate || new Date().toISOString(), amount: r.amount }];
+      const payDate = manualDate || new Date().toISOString();
+      const addedHistory = Array.from({ length: payCount }, () => ({ date: payDate, amount: r.amount }));
+      const newHistory = [...(r.paymentHistory || []), ...addedHistory];
       
       return { 
         ...r, 
         lastPaidMonth: currentMonth, 
+        lastPaidDate: payDate,
         paidMonths: newPaidCount,
         isCompleted: isDone,
         paymentHistory: newHistory
@@ -469,11 +483,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     if (rem && trackAsExpense !== false) {
         const catId = rem.type === 'bill' ? '3' : '4';
         await addTransaction({ 
-            amount: rem.amount, 
+            amount: rem.amount * payCount, 
             type: 'expense', 
             categoryId: catId, 
-            note: rem.name, 
-            date: new Date().toISOString() 
+            note: payCount > 1 ? `${rem.name} (${payCount} EMIs)` : rem.name, 
+            date: new Date().toISOString(),
+            reminderId: id,
         });
     }
   };
@@ -485,15 +500,49 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateReminder = async (id: string, rem: Partial<Reminder>) => {
+    const current = reminders.find(r => r.id === id);
     const updated = reminders.map(r => r.id === id ? { ...r, ...rem } : r);
     setReminders(updated);
     await AsyncStorage.setItem(KEYS.REMINDERS, JSON.stringify(updated));
+
+    // Keep linked Income & Expense entries in sync (name, amount, category)
+    if (current && (rem.name !== undefined || rem.amount !== undefined || rem.type !== undefined)) {
+      const newName = rem.name ?? current.name;
+      const newAmount = rem.amount ?? current.amount;
+      const newType = rem.type ?? current.type;
+      const catId = newType === 'bill' ? '3' : '4';
+      let changed = false;
+      const updatedTx = transactions.map(t => {
+        if (t.reminderId !== id) return t;
+        changed = true;
+        const countMatch = t.note.match(/\((\d+) EMIs\)/);
+        const count = countMatch ? parseInt(countMatch[1], 10) : 1;
+        return {
+          ...t,
+          amount: newAmount * count,
+          categoryId: catId,
+          note: count > 1 ? `${newName} (${count} EMIs)` : newName,
+        };
+      });
+      if (changed) {
+        setTransactions(updatedTx);
+        await AsyncStorage.setItem(KEYS.DATA, JSON.stringify(updatedTx));
+      }
+    }
   };
 
-  const deleteReminder = (id: string) => {
+  const deleteReminder = async (id: string) => {
     const updated = reminders.filter(r => r.id !== id);
     setReminders(updated);
-    AsyncStorage.setItem(KEYS.REMINDERS, JSON.stringify(updated));
+    await AsyncStorage.setItem(KEYS.REMINDERS, JSON.stringify(updated));
+
+    // Remove linked Income & Expense entries
+    const linked = transactions.filter(t => t.reminderId === id);
+    if (linked.length) {
+      const updatedTx = transactions.filter(t => t.reminderId !== id);
+      setTransactions(updatedTx);
+      await AsyncStorage.setItem(KEYS.DATA, JSON.stringify(updatedTx));
+    }
   };
 
   const addNote = async (n: Omit<Note, 'id'>) => {

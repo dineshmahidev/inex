@@ -3,6 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, ViewStyle, TextStyle } from 'rea
 import { Colors } from '@/constants/theme';
 import * as Haptics from 'expo-haptics';
 import { useDatabase } from '@/hooks/useDatabase';
+import { Fonts } from '@/constants/fonts';
 
 interface NeoButtonProps {
   onPress?: () => void;
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
   },
   text: {
     color: Colors.text,
-    fontWeight: '900',
+    fontFamily: Fonts.black,
     fontSize: 16,
     textTransform: 'uppercase',
   }

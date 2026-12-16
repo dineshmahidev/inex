@@ -16,12 +16,13 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useDatabase } from "@/hooks/useDatabase";
+import type { Habit } from "@/context/DatabaseContext";
 import * as Haptics from "expo-haptics";
 import { createAudioPlayer } from "expo-audio";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ViewShot from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
-import { Share2 } from "lucide-react-native";
+import { Share2, Droplets, Dumbbell, Footprints, Brain, Moon, BookOpen, Apple, Pill, Wallet, Palette, Music, PenTool, Laptop, Leaf, Sprout, Smile, Brush, Target, Heart, Star, Zap, Activity, Trophy, Coffee, Book } from "lucide-react-native";
 import LottieView from "lottie-react-native";
 import MrCookieDrinkLottie from "@/assets/Mr. Cookie_ Drink.json";
 import RunningPigeonLottie from "@/assets/running pigeon.json";
@@ -257,13 +258,24 @@ const { width } = Dimensions.get("window");
 const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
 const BAR_MAX_HEIGHT = 52;
 
+const HABIT_ICON_MAP: Record<string, any> = {
+  droplets: Droplets, dumbbell: Dumbbell, footprints: Footprints, brain: Brain,
+  moon: Moon, book: BookOpen, apple: Apple, pill: Pill, wallet: Wallet,
+  palette: Palette, music: Music, pen: PenTool, laptop: Laptop, leaf: Leaf,
+  sprout: Sprout, smile: Smile, brush: Brush, target: Target, heart: Heart,
+  star: Star, zap: Zap, activity: Activity, trophy: Trophy, coffee: Coffee,
+  book2: Book,
+};
+
 export default function HabitDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { habits, deleteHabit, updateHabit, settings } = useDatabase();
+  const { habits } = useDatabase();
 
   const habit = habits.find((h) => h.id === id);
 
+  // Keep the not-found check in a wrapper so the detail view never changes
+  // its hook order when the habit list updates.
   if (!habit) {
     return (
       <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
@@ -274,6 +286,13 @@ export default function HabitDetailScreen() {
       </SafeAreaView>
     );
   }
+
+  return <HabitDetailContent key={habit.id} habit={habit} />;
+}
+
+function HabitDetailContent({ habit }: { habit: Habit }) {
+  const router = useRouter();
+  const { habits, deleteHabit, updateHabit, settings } = useDatabase();
 
   const today = new Date();
   const todayStr = today.toISOString().slice(0, 10);
@@ -641,15 +660,8 @@ export default function HabitDetailScreen() {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Hero Card */}
-        <View style={[styles.heroCard, { backgroundColor: habitColor, flexDirection: "column", alignItems: "center", paddingVertical: 28 }]}>
-          <View style={{ alignItems: "center", marginBottom: 16 }}>
-            <Text style={[styles.heroEmoji, { fontSize: 32 }]}>{habit.icon || "✨"}</Text>
-            <Text style={[styles.heroName, { textAlign: "center" }]}>{habit.name}</Text>
-            {habit.reminderTime ? <Text style={styles.heroReminder}>🔔 Reminder: {habit.reminderTime}</Text> : null}
-            <Text style={styles.heroSub}>Daily To get</Text>
-            <Text style={styles.heroGoal}>{goal} {goalUnit}</Text>
-          </View>
-          <View style={styles.heroRight}>
+        <View style={[styles.heroCard, { backgroundColor: habitColor, flexDirection: "row", alignItems: "center", paddingVertical: 20, paddingHorizontal: 16, gap: 12 }]}>
+          <View style={{ width: 130, alignItems: "center", justifyContent: "center" }}>
             {(() => {
               const theme = getHabitLottieTheme(habit);
               if (theme === "meditation") {
@@ -658,7 +670,7 @@ export default function HabitDetailScreen() {
                     source={require("@/assets/Meditating Monkey.json")}
                     autoPlay
                     loop
-                    style={{ width: 252, height: 252 }}
+                    style={{ width: 120, height: 120 }}
                   />
                 );
               }
@@ -668,7 +680,7 @@ export default function HabitDetailScreen() {
                     source={require("@/assets/Mr. Cookie_ Drink.json")}
                     autoPlay
                     loop
-                    style={{ width: 252, height: 252 }}
+                    style={{ width: 120, height: 120 }}
                   />
                 );
               }
@@ -678,7 +690,7 @@ export default function HabitDetailScreen() {
                     source={require("@/assets/running pigeon.json")}
                     autoPlay
                     loop
-                    style={{ width: 252, height: 252 }}
+                    style={{ width: 120, height: 120 }}
                   />
                 );
               }
@@ -688,7 +700,7 @@ export default function HabitDetailScreen() {
                     source={require("@/assets/Panda sleeping waiting lottie animation.json")}
                     autoPlay
                     loop
-                    style={{ width: 252, height: 252 }}
+                    style={{ width: 120, height: 120 }}
                   />
                 );
               }
@@ -698,7 +710,7 @@ export default function HabitDetailScreen() {
                     source={require("@/assets/Cartoon Tooth Character.json")}
                     autoPlay
                     loop
-                    style={{ width: 252, height: 252 }}
+                    style={{ width: 120, height: 120 }}
                   />
                 );
               }
@@ -708,7 +720,7 @@ export default function HabitDetailScreen() {
                     source={require("@/assets/Capsule.json")}
                     autoPlay
                     loop
-                    style={{ width: 252, height: 252 }}
+                    style={{ width: 120, height: 120 }}
                   />
                 );
               }
@@ -718,7 +730,7 @@ export default function HabitDetailScreen() {
                     source={require("@/assets/Exercising pull ups.json")}
                     autoPlay
                     loop
-                    style={{ width: 252, height: 252 }}
+                    style={{ width: 120, height: 120 }}
                   />
                 );
               }
@@ -728,7 +740,7 @@ export default function HabitDetailScreen() {
                     source={require("@/assets/Kids.json")}
                     autoPlay
                     loop
-                    style={{ width: 252, height: 252 }}
+                    style={{ width: 120, height: 120 }}
                   />
                 );
               }
@@ -738,23 +750,32 @@ export default function HabitDetailScreen() {
                     source={require("@/assets/reading book.json")}
                     autoPlay
                     loop
-                    style={{ width: 252, height: 252 }}
+                    style={{ width: 120, height: 120 }}
                   />
                 );
               }
               return (
-                <View style={{ width: 252, height: 252, alignItems: "center", justifyContent: "center" }}>
-                  <LottieView
-                    source={require("@/assets/Goal Achieved.json")}
-                    autoPlay
-                    loop
-                    style={{ width: 220, height: 220 }}
-                  />
-                </View>
+                <LottieView
+                  source={require("@/assets/Goal Achieved.json")}
+                  autoPlay
+                  loop
+                  style={{ width: 120, height: 120 }}
+                />
               );
             })()}
           </View>
+          <View style={{ flex: 1, alignItems: "flex-start", justifyContent: "center" }}>
+            {(() => {
+              const Icon = HABIT_ICON_MAP[(habit.icon || "").toLowerCase()];
+              return Icon ? <Icon size={28} color="#FFFFFF" /> : <Text style={[styles.heroEmoji, { fontSize: 28 }]}>{habit.icon || "✨"}</Text>;
+            })()}
+            <Text style={[styles.heroName, { textAlign: "left" }]}>{habit.name}</Text>
+            {habit.reminderTime ? <Text style={styles.heroReminder}>🔔 Reminder: {habit.reminderTime}</Text> : null}
+            <Text style={styles.heroSub}>Daily To get</Text>
+            <Text style={styles.heroGoal}>{goal} {goalUnit}</Text>
+          </View>
         </View>
+
 
 
 
@@ -1114,7 +1135,7 @@ export default function HabitDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAFAFA" },
+  container: { flex: 1, backgroundColor: "#34343B" },
   errorText: { fontSize: 18, color: "#EF4444", textAlign: "center", marginTop: 40 },
   backButton: { marginTop: 20, alignSelf: "center", padding: 12, backgroundColor: "#E5E7EB", borderRadius: 8 },
   backText: { fontWeight: "600" },
@@ -1127,9 +1148,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   navBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  navArrow: { fontSize: 32, color: "#171717", lineHeight: 36 },
-  navTitle: { fontSize: 17, fontWeight: "800", color: "#171717" },
-  navMore: { fontSize: 24, color: "#171717" },
+  navArrow: { fontSize: 32, color: "#FFFFFF", lineHeight: 36 },
+  navTitle: { fontSize: 17, fontWeight: "800", color: "#FFFFFF" },
+  navMore: { fontSize: 24, color: "#FFFFFF" },
 
   scroll: { paddingHorizontal: 20 },
 
@@ -1167,32 +1188,31 @@ const styles = StyleSheet.create({
   heroGlassIcon: { fontSize: 46 },
 
   card: {
-    backgroundColor: "#FFF",
-    borderRadius: 20,
+    backgroundColor: "#34343B",
+    borderRadius: 12,
     padding: 20,
     marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
   },
-  cardLabel: { fontSize: 16, fontWeight: "800", color: "#171717", marginBottom: 16 },
+  cardLabel: { fontSize: 16, fontWeight: "800", color: "#FFFFFF", marginBottom: 16 },
 
   counterRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 },
   counterBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "#2A2A32",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
     alignItems: "center",
     justifyContent: "center",
   },
   counterBtnAdd: {},
-  counterBtnText: { fontSize: 24, color: "#374151", lineHeight: 28 },
+  counterBtnText: { fontSize: 24, color: "#FFFFFF", lineHeight: 28 },
   counterCenter: { alignItems: "center" },
-  counterValue: { fontSize: 36, fontWeight: "900", color: "#171717" },
-  counterUnit: { fontSize: 13, color: "#9CA3AF", fontWeight: "500" },
+  counterValue: { fontSize: 36, fontWeight: "900", color: "#FFFFFF" },
+  counterUnit: { fontSize: 13, color: "rgba(255,255,255,0.6)", fontWeight: "500" },
 
   iconRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   unitIcon: { fontSize: 22 },
@@ -1210,19 +1230,20 @@ const styles = StyleSheet.create({
   historyHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   viewAll: { fontSize: 13, fontWeight: "700" },
   historyRow: {
-    backgroundColor: "#FFF",
-    borderRadius: 14,
+    backgroundColor: "#34343B",
+    borderRadius: 12,
     padding: 14,
     flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: 8,
-    shadowColor: "#000",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
     shadowRadius: 6,
     elevation: 1,
   },
-  historyDate: { fontSize: 13, color: "#374151", fontWeight: "500" },
+  historyDate: { fontSize: 13, color: "rgba(255,255,255,0.7)", fontWeight: "500" },
   historyCount: { fontSize: 13, fontWeight: "700" },
   emptyHistory: { textAlign: "center", color: "#9CA3AF", fontSize: 13, paddingVertical: 20 },
 
@@ -1257,17 +1278,16 @@ const styles = StyleSheet.create({
   },
   streakCard: {
     width: width - 32,
-    backgroundColor: "#FFF",
-    borderRadius: 24,
+    backgroundColor: "#34343B",
+    borderRadius: 16,
     padding: 20,
     flexDirection: "row",
-    shadowColor: "#000",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.05,
     shadowRadius: 20,
     elevation: 4,
-    borderWidth: 1,
-    borderColor: "#F3F4F6",
     alignItems: "center",
   },
   streakLeftCol: {

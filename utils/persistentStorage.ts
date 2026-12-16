@@ -6,6 +6,37 @@ const { StorageAccessFramework } = FileSystem;
 const URI_KEY = 'tracksy_persistent_dir_uri';
 const FILE_NAME = 'tracksy_safety_backup.json';
 
+/** Folder that holds the backup on the device. */
+export const TRACKSY_FOLDER_NAME = 'Tracksy';
+
+const decode = (uri: string): string => {
+  try {
+    return decodeURIComponent(uri);
+  } catch {
+    return uri;
+  }
+};
+
+/** Last part of a SAF folder URI, e.g. "Tracksy". */
+export function getFolderName(uri: string | null): string {
+  if (!uri) return '';
+  const decoded = decode(uri).replace(/\/+$/, '');
+  const parts = decoded.split(/[:/]/).filter(Boolean);
+  return parts[parts.length - 1] || '';
+}
+
+/** Readable path for display, e.g. "Internal storage/Documents/Tracksy". */
+export function getFolderDisplayPath(uri: string | null): string {
+  if (!uri) return 'No folder selected';
+  const decoded = decode(uri.replace(/\/+$/, ''));
+  const treeIndex = decoded.indexOf('/tree/');
+  const raw = treeIndex >= 0 ? decoded.slice(treeIndex + 6) : decoded;
+  const cleaned = raw.replace(/^primary:/, 'Internal storage/').replace(/:/g, '/');
+  const parts = cleaned.split('/').filter(Boolean);
+  if (parts[0] === 'primary') parts[0] = 'Internal storage';
+  return parts.join('/') || decoded;
+}
+
 export async function getPersistentDirUri(): Promise<string | null> {
   try {
     return await AsyncStorage.getItem(URI_KEY);
@@ -21,22 +52,42 @@ export async function setPersistentDirUri(uri: string | null): Promise<void> {
   } catch {}
 }
 
+/** Makes sure the backup folder is named "Tracksy" inside the picked folder. */
+async function ensureTracksyFolder(dirUri: string): Promise<string> {
+  if (getFolderName(dirUri).toLowerCase() === TRACKSY_FOLDER_NAME.toLowerCase()) {
+    return dirUri;
+  }
+  try {
+    const children = await StorageAccessFramework.readDirectoryAsync(dirUri);
+    const existing = children.find(
+      (child) => getFolderName(child).toLowerCase() === TRACKSY_FOLDER_NAME.toLowerCase()
+    );
+    if (existing) return existing;
+  } catch {}
+  try {
+    return await StorageAccessFramework.makeDirectoryAsync(dirUri, TRACKSY_FOLDER_NAME);
+  } catch {
+    return dirUri;
+  }
+}
+
 /**
  * Asks the user to pick (or create) a folder that will keep the Tracksy backup
  * even after the app is uninstalled. On Android this uses the Storage Access
- * Framework. Returns the granted directory URI or null.
+ * Framework. The backup is always stored in a "Tracksy" folder.
+ * Returns the granted directory URI or null.
  */
 export async function requestPersistentFolder(): Promise<string | null> {
   try {
-    // Suggest a "Tracksy" folder in the device root/Documents area when possible
     let initial: string | null = null;
     try {
-      initial = StorageAccessFramework.getUriForDirectoryInRoot('Tracksy');
+      initial = StorageAccessFramework.getUriForDirectoryInRoot(TRACKSY_FOLDER_NAME);
     } catch {}
     const result = await StorageAccessFramework.requestDirectoryPermissionsAsync(initial);
     if (result.granted) {
-      await setPersistentDirUri(result.directoryUri);
-      return result.directoryUri;
+      const folderUri = await ensureTracksyFolder(result.directoryUri);
+      await setPersistentDirUri(folderUri);
+      return folderUri;
     }
     return null;
   } catch (e) {

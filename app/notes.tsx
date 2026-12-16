@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -11,11 +11,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Dimensions,
+  Animated,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useFocusEffect } from "@react-navigation/native";
+
 import { useDatabase } from "@/hooks/useDatabase";
 
 const { width } = Dimensions.get("window");
@@ -48,12 +49,11 @@ export default function NotesScreen() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [selectedColor, setSelectedColor] = useState(NOTE_COLORS[0]);
+  const [viewNote, setViewNote] = useState<Note | null>(null);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      loadNotes();
-    }, [])
-  );
+  useEffect(() => {
+    loadNotes();
+  }, []);
 
   const loadNotes = async () => {
     try {
@@ -127,9 +127,11 @@ export default function NotesScreen() {
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push("/(tabs)/tools")} style={styles.backBtn}>
-          <Text style={styles.backArrow}>‹</Text>
-        </TouchableOpacity>
+        {router.canGoBack() ? (
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Text style={styles.backArrow}>‹</Text>
+          </TouchableOpacity>
+        ) : null}
         <Text style={styles.headerTitle}>📌 Sticky Notes</Text>
         <TouchableOpacity style={[styles.addBtn, { backgroundColor: Colors.primary }]} onPress={openNew}>
           <Text style={styles.addBtnText}>＋</Text>
@@ -157,7 +159,7 @@ export default function NotesScreen() {
                     styles.noteCard,
                     { backgroundColor: note.color, transform: [{ rotate: rotation as any }] },
                   ]}
-                  onPress={() => openEdit(note)}
+                  onPress={() => setViewNote(note)}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.pinIcon}>📌</Text>
@@ -186,20 +188,16 @@ export default function NotesScreen() {
       </ScrollView>
 
       {/* Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent={false}>
-        <SafeAreaView style={[styles.fullScreenContainer, { backgroundColor: selectedColor }]} edges={["top", "bottom"]}>
+      <Modal visible={modalVisible} animationType="fade" transparent={true}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: 20 }}>
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={{ flex: 1 }}
+            style={{ width: "100%" }}
           >
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.fullScreenContent}
-              showsVerticalScrollIndicator={false}
-            >
+            <View style={{ backgroundColor: selectedColor, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: "rgba(0,0,0,0.1)" }}>
               <View style={styles.sheetTitleRow}>
                 <Text style={styles.sheetTitle}>
-                  {editNote ? "✏️ Edit Note" : "📌 New Sticky"}
+                  {editNote ? "Edit Note" : "New Sticky"}
                 </Text>
                 <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.sheetClose}>
                   <Text style={styles.sheetCloseTxt}>✕</Text>
@@ -220,6 +218,7 @@ export default function NotesScreen() {
                   />
                 ))}
               </ScrollView>
+
 
               <TextInput
                 style={styles.titleInput}
@@ -245,16 +244,48 @@ export default function NotesScreen() {
                   {editNote ? "Save Changes" : "Pin It"}
                 </Text>
               </TouchableOpacity>
-            </ScrollView>
+            </View>
           </KeyboardAvoidingView>
-        </SafeAreaView>
+        </View>
       </Modal>
+
+      {/* View Note (read-only) */}
+      <Modal visible={!!viewNote} animationType="fade" transparent={true}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: 20 }}>
+          <View style={{ width: "100%", backgroundColor: viewNote?.color || "#FFF", borderRadius: 20, padding: 20, maxHeight: "80%" }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <Text style={{ fontSize: 20, fontWeight: "800", color: "#171717" }}>{viewNote?.title || "Untitled"}</Text>
+              <TouchableOpacity onPress={() => setViewNote(null)}>
+                <Text style={{ fontSize: 20, color: "#171717" }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView>
+              <Text style={{ fontSize: 15, color: "#374151", lineHeight: 22 }}>{viewNote?.body}</Text>
+            </ScrollView>
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: Colors.primary, paddingVertical: 12, borderRadius: 12, alignItems: "center" }}
+                onPress={() => { if (viewNote) { openEdit(viewNote); setViewNote(null); } }}
+              >
+                <Text style={{ color: "#FFF", fontWeight: "800" }}>Edit</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: "#EF4444", paddingVertical: 12, borderRadius: 12, alignItems: "center" }}
+                onPress={() => { if (viewNote) { handleDelete(viewNote.id); setViewNote(null); } }}
+              >
+                <Text style={{ color: "#FFF", fontWeight: "800" }}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAFAFA" },
+  container: { flex: 1, backgroundColor: "#34343B" },
 
   header: {
     flexDirection: "row",
@@ -264,8 +295,8 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   backBtn: { padding: 4 },
-  backArrow: { fontSize: 32, color: "#171717", lineHeight: 36 },
-  headerTitle: { fontSize: 20, fontWeight: "800", color: "#171717" },
+  backArrow: { fontSize: 32, color: "#FFFFFF", lineHeight: 36 },
+  headerTitle: { fontSize: 20, fontWeight: "800", color: "#FFFFFF" },
   addBtn: {
     width: 36, height: 36, borderRadius: 18,
     alignItems: "center", justifyContent: "center",
@@ -321,8 +352,8 @@ const styles = StyleSheet.create({
 
   emptyState: { alignItems: "center", marginTop: 100 },
   emptyEmoji: { fontSize: 60, marginBottom: 16 },
-  emptyTitle: { fontSize: 20, fontWeight: "800", color: "#171717", marginBottom: 8 },
-  emptySubtitle: { fontSize: 14, color: "#6B7280", marginBottom: 24 },
+  emptyTitle: { fontSize: 20, fontWeight: "800", color: "#FFFFFF", marginBottom: 8 },
+  emptySubtitle: { fontSize: 14, color: "rgba(255,255,255,0.6)", marginBottom: 24 },
   emptyButton: {
     paddingHorizontal: 28,
     paddingVertical: 14,

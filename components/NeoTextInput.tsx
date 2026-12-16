@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { TextInput, TextInputProps, StyleSheet, View, Text, ViewStyle } from 'react-native';
 import { Colors } from '@/constants/theme';
 import { useDatabase } from '@/hooks/useDatabase';
+import { Fonts } from '@/constants/fonts';
 
 interface NeoTextInputProps extends TextInputProps {
   label?: string;
@@ -49,7 +50,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: Fonts.extraBold,
     color: Colors.text,
     marginBottom: 8,
     textTransform: 'uppercase',
@@ -74,7 +75,7 @@ const styles = StyleSheet.create({
     padding: 16,
     fontSize: 16,
     color: Colors.text,
-    fontWeight: '600',
+    fontFamily: Fonts.semiBold,
   },
   inputFocused: {
     backgroundColor: '#f3f4f6', // Light gray highlight when focused
@@ -85,7 +86,7 @@ const styles = StyleSheet.create({
   errorText: {
     color: '#ef4444',
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: Fonts.bold,
     marginTop: 6,
   },
 });

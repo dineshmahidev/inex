@@ -189,10 +189,10 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView
-      style={[styles.container, { backgroundColor: Colors.background }]}
+      style={[styles.container, { backgroundColor: "#34343B" }]}
     >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: Colors.text }]}>{t.settings}</Text>
+        <Text style={[styles.title, { color: "#FFFFFF" }]}>{t.settings}</Text>
       </View>
 
       <ScrollView

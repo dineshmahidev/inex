@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -17,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { AudioModule, RecordingPresets, setAudioModeAsync, requestRecordingPermissionsAsync, createAudioPlayer } from "expo-audio";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useFocusEffect } from "@react-navigation/native";
+
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
   scheduleVoiceNoteNotification,
@@ -61,15 +61,13 @@ export default function VoiceNotesScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      loadNotes();
-      return () => {
-        if (soundRef.current) { try { soundRef.current.remove(); } catch {} }
-        if (timerRef.current) clearInterval(timerRef.current);
-      };
-    }, [])
-  );
+  useEffect(() => {
+    loadNotes();
+    return () => {
+      if (soundRef.current) { try { soundRef.current.remove(); } catch {} }
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   const loadNotes = async () => {
     try {
@@ -234,9 +232,11 @@ export default function VoiceNotesScreen() {
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push("/(tabs)/tools")} style={styles.backBtn}>
-          <Text style={styles.backArrow}>‹</Text>
-        </TouchableOpacity>
+        {router.canGoBack() ? (
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Text style={styles.backArrow}>‹</Text>
+          </TouchableOpacity>
+        ) : null}
         <Text style={styles.headerTitle}>🎙️ Voice Notes</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -477,7 +477,7 @@ export default function VoiceNotesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAFAFA" },
+  container: { flex: 1, backgroundColor: "#34343B" },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 4 },
   backArrow: { fontSize: 32, color: "#171717", lineHeight: 36 },
-  headerTitle: { fontSize: 20, fontWeight: "800", color: "#171717" },
+  headerTitle: { fontSize: 20, fontWeight: "800", color: "#FFFFFF" },
 
   recordSection: {
     alignItems: "center",

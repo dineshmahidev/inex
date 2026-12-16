@@ -11,6 +11,7 @@ import {
   ScrollView
 } from 'react-native';
 import { useDatabase } from '@/hooks/useDatabase';
+import { Fonts } from '@/constants/fonts';
 import { useRouter } from 'expo-router';
 import { Camera, User, ArrowRight } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -110,7 +111,7 @@ export default function OnboardingScreen() {
                   <Text style={[
                     styles.currencyText, 
                     { color: Colors.text },
-                    currency === c && { color: '#000', fontWeight: '900' }
+                    currency === c && { color: '#000', fontFamily: Fonts.black }
                   ]}>
                     {c}
                   </Text>
@@ -140,21 +141,21 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { flexGrow: 1, padding: 40, justifyContent: 'center' },
   header: { marginBottom: 40 },
-  title: { fontSize: 32, fontWeight: '700' },
-  brand: { fontSize: 48, fontWeight: '900', marginTop: -5 },
+  title: { fontSize: 32, fontFamily: 'Poppins_700Bold' },
+  brand: { fontSize: 48, fontFamily: Fonts.black, marginTop: -5 },
   subtitle: { fontSize: 16, marginTop: 15, lineHeight: 24 },
   imageBox: { alignSelf: 'center', marginVertical: 40 },
   pic: { width: 140, height: 140, borderRadius: 70 },
   placeholder: { width: 140, height: 140, borderRadius: 70, borderWidth: 2, borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center' },
   cam: { position: 'absolute', bottom: 5, right: 5, width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center', borderWidth: 4, borderColor: '#000' },
   inputSection: { marginBottom: 60 },
-  label: { fontSize: 10, fontWeight: '900', letterSpacing: 1.5, marginBottom: 15 },
-  input: { fontSize: 24, fontWeight: '800', borderBottomWidth: 1, paddingBottom: 10 },
+  label: { fontSize: 10, fontFamily: Fonts.black, letterSpacing: 1.5, marginBottom: 15 },
+  input: { fontSize: 24, fontFamily: 'Poppins_800ExtraBold', borderBottomWidth: 1, paddingBottom: 10 },
   currencyRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
   currencyBtn: { padding: 15, borderRadius: 12, borderWidth: 1, flex: 1, alignItems: 'center', justifyContent: 'center' },
-  currencyText: { fontSize: 22, fontWeight: '600' },
+  currencyText: { fontSize: 22, fontFamily: 'Poppins_600SemiBold' },
   btn: { height: 64, borderRadius: 20, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 15 },
-  btnText: { fontSize: 16, fontWeight: '900', letterSpacing: 1 },
+  btnText: { fontSize: 16, fontFamily: Fonts.black, letterSpacing: 1 },
   skipBtn: { marginTop: 20, alignItems: 'center', padding: 10 },
-  skipBtnText: { fontSize: 12, fontWeight: 'bold', textDecorationLine: 'underline' },
+  skipBtnText: { fontSize: 12, fontFamily: 'Poppins_700Bold', textDecorationLine: 'underline' },
 });

@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, Plus, Bell, Minus, Check, Clock, ChevronDown } from "lucide-react-native";
+import { ChevronLeft, Plus, Bell, Minus, Check, Clock, ChevronDown, Droplets, Dumbbell, Footprints, Brain, Moon, BookOpen, Apple, Pill, Wallet, Palette, Music, PenTool, Laptop, Leaf, Sprout, Smile, Brush, Target, Heart, Star, Zap } from "lucide-react-native";
 import { useDatabase } from "@/hooks/useDatabase";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
@@ -28,7 +28,7 @@ export default function AddHabitScreen() {
   const editingHabit = id ? habits.find((h) => h.id === id) : null;
 
   const [habitName, setHabitName] = useState("");
-  const [selectedIcon, setSelectedIcon] = useState("💧");
+  const [selectedIcon, setSelectedIcon] = useState("droplets");
   const [goal, setGoal] = useState(8);
   const [goalUnit, setGoalUnit] = useState("times");
   const [selectedColor, setSelectedColor] = useState(Colors?.primary || "#F472B6");
@@ -51,14 +51,36 @@ export default function AddHabitScreen() {
   // State for manual target goal input focus
   const [isGoalInputFocused, setIsGoalInputFocused] = useState(false);
 
-  const icons = ["💧", "🏋️", "🏃", "🧘", "🌙", "📚", "🍎", "💊", "💸", "🎨", "🎵", "✍️", "💻", "🪴", "🥑", "🦷", "🪥"];
+  const icons = [
+    { key: "droplets", Icon: Droplets },
+    { key: "dumbbell", Icon: Dumbbell },
+    { key: "footprints", Icon: Footprints },
+    { key: "brain", Icon: Brain },
+    { key: "moon", Icon: Moon },
+    { key: "book", Icon: BookOpen },
+    { key: "apple", Icon: Apple },
+    { key: "pill", Icon: Pill },
+    { key: "wallet", Icon: Wallet },
+    { key: "palette", Icon: Palette },
+    { key: "music", Icon: Music },
+    { key: "pen", Icon: PenTool },
+    { key: "laptop", Icon: Laptop },
+    { key: "leaf", Icon: Leaf },
+    { key: "sprout", Icon: Sprout },
+    { key: "smile", Icon: Smile },
+    { key: "brush", Icon: Brush },
+    { key: "target", Icon: Target },
+    { key: "heart", Icon: Heart },
+    { key: "star", Icon: Star },
+    { key: "zap", Icon: Zap },
+  ];
   const colors = ["#F472B6", "#FB923C", "#FBBF24", "#34D399", "#2DD4BF", "#60A5FA", "#A78BFA"];
 
   // Populate form if editing
   useEffect(() => {
     if (editingHabit) {
       setHabitName(editingHabit.name || "");
-      setSelectedIcon(editingHabit.icon || "💧");
+      setSelectedIcon(editingHabit.icon || "droplets");
       setGoal(editingHabit.goal || 8);
       setSelectedColor(editingHabit.color || "#F472B6");
 
@@ -186,44 +208,24 @@ export default function AddHabitScreen() {
           contentContainerStyle={styles.iconScrollContent}
           style={styles.iconScrollView}
         >
-          {icons.map((icon) => (
+          {icons.map(({ key, Icon }) => (
             <TouchableOpacity
-              key={icon}
+              key={key}
               style={[
                 styles.iconButton,
-                selectedIcon === icon && {
+                selectedIcon === key && {
                   backgroundColor: selectedColor + "15",
                   borderColor: selectedColor,
                   borderWidth: 1.5,
                 },
               ]}
-              onPress={() => setSelectedIcon(icon)}
+              onPress={() => setSelectedIcon(key)}
             >
-              <Text style={styles.iconText}>{icon}</Text>
+              <Icon size={22} color={selectedIcon === key ? selectedColor : "rgba(255,255,255,0.6)"} />
             </TouchableOpacity>
           ))}
 
-          {isEnteringCustomEmoji ? (
-            <View style={styles.customEmojiInputContainer}>
-              <TextInput
-                style={styles.customEmojiInput}
-                autoFocus
-                maxLength={2}
-                value={customEmoji}
-                onChangeText={(text) => {
-                  setCustomEmoji(text);
-                  if (text.length > 0) {
-                    setSelectedIcon(text);
-                  }
-                }}
-                onBlur={() => setIsEnteringCustomEmoji(false)}
-              />
-            </View>
-          ) : (
-            <TouchableOpacity style={styles.iconButtonOutline} onPress={() => setIsEnteringCustomEmoji(true)}>
-              <Plus size={20} color="#94A3B8" />
-            </TouchableOpacity>
-          )}
+
         </ScrollView>
 
         {/* Goal Selector */}
@@ -369,7 +371,7 @@ export default function AddHabitScreen() {
                 styles.challengePill,
                 challengeDays === days && {
                   borderColor: selectedColor,
-                  backgroundColor: selectedColor + "10",
+                  backgroundColor: selectedColor,
                 },
               ]}
               onPress={() => setChallengeDays(days)}
@@ -377,7 +379,7 @@ export default function AddHabitScreen() {
               <Text
                 style={[
                   styles.challengePillText,
-                  challengeDays === days && { color: selectedColor, fontWeight: "800" },
+                  challengeDays === days && { color: "#FFF", fontWeight: "800" },
                 ]}
               >
                 {days} Days
@@ -389,7 +391,7 @@ export default function AddHabitScreen() {
               styles.challengePill,
               challengeDays === "Custom" && {
                 borderColor: selectedColor,
-                backgroundColor: selectedColor + "10",
+                backgroundColor: selectedColor,
               },
             ]}
             onPress={() => setChallengeDays("Custom")}
@@ -397,7 +399,7 @@ export default function AddHabitScreen() {
             <Text
               style={[
                 styles.challengePillText,
-                challengeDays === "Custom" && { color: selectedColor, fontWeight: "800" },
+                challengeDays === "Custom" && { color: "#FFF", fontWeight: "800" },
               ]}
             >
               Custom
@@ -477,8 +479,8 @@ export default function AddHabitScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: "#34343B" },
+  safeArea: { flex: 1, backgroundColor: "#34343B" },
   scrollContent: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 40 },
 
   sheetTitleRow: { 
@@ -487,19 +489,21 @@ const styles = StyleSheet.create({
     alignItems: "center", 
     marginBottom: 24 
   },
-  sheetTitle: { fontSize: 20, fontWeight: "800", color: "#171717" },
-  sheetClose: { 
-    width: 32, 
-    height: 32, 
-    borderRadius: 16, 
-    backgroundColor: "#F3F4F6", 
-    alignItems: "center", 
-    justifyContent: "center" 
+  sheetTitle: { fontSize: 20, fontWeight: "800", color: "#FFFFFF" },
+  sheetClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#2A2A32",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
+    alignItems: "center",
+    justifyContent: "center"
   },
-  sheetCloseTxt: { fontSize: 14, color: "#6B7280", fontWeight: "700" },
+  sheetCloseTxt: { fontSize: 14, color: "#FFFFFF", fontWeight: "700" },
 
-  label: { fontSize: 13, fontWeight: "700", color: "#374151", marginBottom: 8, marginTop: 16 },
-  labelInline: { fontSize: 13, fontWeight: "700", color: "#374151" },
+  label: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.7)", marginBottom: 8, marginTop: 16 },
+  labelInline: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.8)" },
 
   inputContainer: {
     borderWidth: 1,
@@ -518,11 +522,11 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#F9FAFB",
+    backgroundColor: "#2A2A32",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: "rgba(255,255,255,0.25)",
   },
   iconButtonOutline: {
     width: 44,
@@ -548,12 +552,13 @@ const styles = StyleSheet.create({
   },
   customEmojiInput: { fontSize: 22, textAlign: "center", width: 40, height: 40 },
 
-  row: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    justifyContent: "space-between", 
+  row: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    justifyContent: "flex-start",
     marginTop: 16,
     marginBottom: 16,
+    gap: 10,
     zIndex: 10,
     position: "relative" 
   },
@@ -646,17 +651,17 @@ const styles = StyleSheet.create({
   challengeScrollContent: { paddingHorizontal: 24, gap: 8, paddingBottom: 4 },
   challengePill: {
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: "rgba(255,255,255,0.25)",
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    backgroundColor: "#F9FAFB",
+    backgroundColor: "#2A2A32",
   },
-  challengePillText: { fontSize: 12, fontWeight: "700", color: "#6B7280" },
+  challengePillText: { fontSize: 12, fontWeight: "700", color: "rgba(255,255,255,0.7)" },
 
   divider: { height: 1, backgroundColor: "#F3F4F6", marginVertical: 16 },
   reminderToggleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  reminderSubLabel: { fontSize: 11, color: "#6B7280", fontWeight: "600", marginTop: 2 },
+  reminderSubLabel: { fontSize: 11, color: "rgba(255,255,255,0.6)", fontWeight: "600", marginTop: 2 },
   timePickerContainer: { marginTop: 12, alignItems: "flex-start" },
   pickerBtn: {
     flexDirection: "row",

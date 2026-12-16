@@ -18,10 +18,20 @@ import * as Sharing from "expo-sharing";
 import { LinearGradient } from "expo-linear-gradient";
 import { FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { Droplets, Dumbbell, Footprints, Brain, Moon, BookOpen, Apple, Pill, Wallet, Palette, Music, PenTool, Laptop, Leaf, Sprout, Smile, Brush, Target, Heart, Star, Zap, Activity, Trophy, Coffee, Book } from "lucide-react-native";
 import * as FileSystem from "expo-file-system/legacy";
 
 const { width } = Dimensions.get("window");
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+const HABIT_ICON_MAP: Record<string, any> = {
+  droplets: Droplets, dumbbell: Dumbbell, footprints: Footprints, brain: Brain,
+  moon: Moon, book: BookOpen, apple: Apple, pill: Pill, wallet: Wallet,
+  palette: Palette, music: Music, pen: PenTool, laptop: Laptop, leaf: Leaf,
+  sprout: Sprout, smile: Smile, brush: Brush, target: Target, heart: Heart,
+  star: Star, zap: Zap, activity: Activity, trophy: Trophy, coffee: Coffee,
+  book2: Book,
+};
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.dineshmahidev.tracksy";
 
 const isImageUri = (str?: string | null) => {
@@ -371,7 +381,7 @@ export default function ProgressScreen() {
                 Haptics.selectionAsync();
               }}
             >
-              <Text style={styles.habitSelectEmoji}>{h.icon || "✨"}</Text>
+              {(() => { const Icon = HABIT_ICON_MAP[(h.icon || "").toLowerCase()]; return Icon ? <Icon size={16} color={h.color || Colors.primary} /> : <Text style={styles.habitSelectEmoji}>{h.icon || "✨"}</Text>; })()}
               <Text style={[styles.habitSelectText, selectedHabitId === h.id && { color: h.color, fontWeight: "800" }]}>
                 {h.name}
               </Text>
@@ -479,7 +489,7 @@ export default function ProgressScreen() {
             <View key={h.id} style={styles.statsCard}>
               <View style={styles.statsCardHeader}>
                 <View style={[styles.habitIconWrap, { backgroundColor: color + "15" }]}>
-                  <Text style={styles.habitEmoji}>{h.icon || "✨"}</Text>
+                  {(() => { const Icon = HABIT_ICON_MAP[(h.icon || "").toLowerCase()]; return Icon ? <Icon size={20} color={color} /> : <Text style={styles.habitEmoji}>{h.icon || "✨"}</Text>; })()}
                 </View>
                 <Text style={styles.statsHabitName}>{h.name}</Text>
               </View>
@@ -524,7 +534,13 @@ export default function ProgressScreen() {
             <Text style={styles.profileName}>{userName}</Text>
           </View>
         </View>
-
+        <TouchableOpacity
+          onPress={() => router.push("/add-habit" as any)}
+          style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" }}
+          activeOpacity={0.8}
+        >
+          <Text style={{ color: "#FFF", fontSize: 20, fontWeight: "700", lineHeight: 22 }}>+</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Tab Switcher */}
@@ -599,7 +615,7 @@ export default function ProgressScreen() {
                 <TouchableOpacity key={h.id} style={styles.habitRow} activeOpacity={0.7} onPress={() => router.push(`/habit/${h.id}`)}>
                   <View style={styles.habitRowLeft}>
                     <View style={[styles.habitIconWrap, { backgroundColor: (h.color || Colors.primary) + "15" }]}>
-                      <Text style={styles.habitEmoji}>{h.icon || "✨"}</Text>
+                      {(() => { const Icon = HABIT_ICON_MAP[(h.icon || "").toLowerCase()]; return Icon ? <Icon size={20} color={h.color || Colors.primary} /> : <Text style={styles.habitEmoji}>{h.icon || "✨"}</Text>; })()}
                     </View>
                     <View style={styles.habitMeta}>
                       <Text style={styles.habitName}>{h.name}</Text>
@@ -690,7 +706,7 @@ export default function ProgressScreen() {
                 const isDone = todayCount >= goal;
                 return (
                   <View key={h.id} style={[styles.shareHabitRow, idx % 2 === 0 ? { backgroundColor: "#F8FAFC" } : { backgroundColor: "#FFFFFF" }]}>
-                    <Text style={styles.shareHabitIcon}>{h.icon || "✨"}</Text>
+                    {(() => { const Icon = HABIT_ICON_MAP[(h.icon || "").toLowerCase()]; return Icon ? <Icon size={16} color={Colors.primary} /> : <Text style={styles.shareHabitIcon}>{h.icon || "✨"}</Text>; })()}
                     <Text style={styles.shareHabitName} numberOfLines={1}>{h.name}</Text>
                     <View style={[styles.shareHabitStatus, { backgroundColor: isDone ? (h.color || Colors.primary) : "#CBD5E1" }]}>
                       <Text style={styles.shareHabitStatusText}>
@@ -835,7 +851,7 @@ export default function ProgressScreen() {
 
 const styles = StyleSheet.create({
   // Crisp Premium White Theme Base Style
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: "#34343B" },
 
   // Header
   header: {
@@ -845,53 +861,46 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    backgroundColor: "#34343B",
   },
   profileRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   profileImage: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: "#F1F5F9" },
   profileImagePlaceholder: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", shadowColor: "#3B82F6", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.2, shadowRadius: 6, elevation: 3 },
   profileInitials: { fontSize: 18, color: "#FFF", fontWeight: "900" },
   profileMeta: { justifyContent: "center" },
-  profileWelcome: { fontSize: 11, color: "#94A3B8", fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 },
-  profileName: { fontSize: 16, fontWeight: "900", color: "#1E293B", letterSpacing: -0.3 },
+  profileWelcome: { fontSize: 11, color: "rgba(255,255,255,0.6)", fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 },
+  profileName: { fontSize: 16, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.3 },
   shareHeaderBtn: { backgroundColor: "#F472B615", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14 },
   shareHeaderTxt: { color: "#F472B6", fontSize: 13, fontWeight: "800" },
 
   tabRow: {
     flexDirection: "row",
     marginHorizontal: 24,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "rgba(255,255,255,0.12)",
     borderRadius: 16,
     padding: 4,
     marginVertical: 16,
   },
   tabBtn: { flex: 1, paddingVertical: 10, alignItems: "center", borderRadius: 12 },
-  tabBtnActive: { backgroundColor: "#FFF", shadowColor: "#0F172A", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
-  tabText: { fontSize: 13, fontWeight: "700", color: "#64748B" },
+  tabBtnActive: { backgroundColor: "#2A2A32", borderWidth: 1, borderColor: "rgba(255,255,255,0.25)" },
+  tabText: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.7)" },
   tabTextActive: { color: "#F472B6" },
 
   scrollContent: { paddingHorizontal: 20 },
 
   weekBanner: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    backgroundColor: "#34343B",
+    borderRadius: 16,
     padding: 20,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 16,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.03,
-    shadowRadius: 16,
-    elevation: 3,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: "rgba(255,255,255,0.18)",
   },
-  weekTitle: { fontSize: 16, fontWeight: "800", color: "#1E293B" },
-  weekRange: { fontSize: 12, color: "#64748B", marginTop: 4, fontWeight: "600" },
+  weekTitle: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
+  weekRange: { fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 4, fontWeight: "600" },
   completionBox: { alignItems: "flex-end" },
   completionPct: { fontSize: 28, fontWeight: "900", color: "#F472B6" },
   completionLabel: { fontSize: 11, color: "#94A3B8", fontWeight: "700" },
@@ -899,21 +908,16 @@ const styles = StyleSheet.create({
   dayStrip: {
     flexDirection: "row",
     justifyContent: "space-between",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    backgroundColor: "#34343B",
+    borderRadius: 16,
     paddingHorizontal: 18,
     paddingVertical: 16,
     marginBottom: 16,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.02,
-    shadowRadius: 12,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: "rgba(255,255,255,0.18)",
   },
   dayCol: { alignItems: "center", gap: 8 },
-  dayLabel: { fontSize: 12, fontWeight: "800", color: "#64748B" },
+  dayLabel: { fontSize: 12, fontWeight: "800", color: "rgba(255,255,255,0.6)" },
   dayDot: {
     width: 32,
     height: 32,
@@ -929,18 +933,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    backgroundColor: "#34343B",
+    borderRadius: 16,
     padding: 14,
     marginBottom: 16,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
   },
-  todayShareTitle: { fontSize: 13, fontWeight: "700", color: "#64748B", marginBottom: 2 },
-  todayShareScore: { fontSize: 15, fontWeight: "800", color: "#1E293B" },
+  todayShareTitle: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.6)", marginBottom: 2 },
+  todayShareScore: { fontSize: 15, fontWeight: "800", color: "#FFFFFF" },
   shareBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -968,23 +969,18 @@ const styles = StyleSheet.create({
   shareCTAButton: { backgroundColor: "#E91E63", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
   shareCTAButtonTxt: { color: "#FFF", fontSize: 12, fontWeight: "800" },
 
-  sectionTitle: { fontSize: 16, fontWeight: "800", color: "#1E293B", marginBottom: 12, marginTop: 4 },
+  sectionTitle: { fontSize: 16, fontWeight: "800", color: "#FFFFFF", marginBottom: 12, marginTop: 4 },
 
   habitRow: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    backgroundColor: "#34343B",
+    borderRadius: 16,
     padding: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 12,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.03,
-    shadowRadius: 16,
-    elevation: 3,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: "rgba(255,255,255,0.18)",
   },
   habitRowLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
   habitIconWrap: {

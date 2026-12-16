@@ -1,27 +1,29 @@
+import { colors, gradients } from '@/constants/colors';
+
 export const Theme = {
   dark: {
-    background: '#ffffff',
+    background: '#34343B',
     card: '#ffffff',
     text: '#171717',
     textMuted: '#525252',
-    primary: '#ff2d78',
-    secondary: '#f472b6',
-    accent: '#ec4899',
+    primary: colors.primary,
+    secondary: colors.secondary,
+    accent: colors.accentCyan,
     border: '#e5e5e5',
-    glass: 'rgba(255, 45, 120, 0.08)',
-    gradient: ['#ff2d78', '#ec4899'] as [string, string, ...string[]],
+    glass: 'rgba(232, 74, 174, 0.08)',
+    gradient: [...gradients.brand] as [string, string, ...string[]],
   },
   light: {
     background: '#f5f5f5',
     card: '#ffffff',
     text: '#171717',
     textMuted: '#525252',
-    primary: '#ff2d78',
-    secondary: '#f472b6',
-    accent: '#ec4899',
+    primary: colors.primary,
+    secondary: colors.secondary,
+    accent: colors.accentCyan,
     border: '#e5e5e5',
-    glass: 'rgba(255, 45, 120, 0.08)',
-    gradient: ['#ff2d78', '#ec4899'] as [string, string, ...string[]],
+    glass: 'rgba(232, 74, 174, 0.08)',
+    gradient: [...gradients.brand] as [string, string, ...string[]],
   }
 };
 

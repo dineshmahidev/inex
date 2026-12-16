@@ -1,4 +1,5 @@
 import { Colors, Currency, formatWithCommas } from "@/constants/theme";
+import { Fonts } from "@/constants/fonts";
 import { TrendingDown, TrendingUp } from "lucide-react-native";
 import React from "react";
 import { Dimensions, StyleSheet, Text, View } from "react-native";
@@ -111,14 +112,14 @@ const styles = StyleSheet.create({
   label: {
     color: "rgba(0,0,0,0.6)",
     fontSize: 14,
-    fontWeight: "700",
+    fontFamily: Fonts.bold,
     textTransform: "uppercase",
     letterSpacing: 1.5,
   },
   balance: {
     color: "#000000",
     fontSize: 38,
-    fontWeight: "900",
+    fontFamily: Fonts.black,
     marginTop: 4,
   },
   lottieHost: {
@@ -165,13 +166,13 @@ const styles = StyleSheet.create({
   statLabel: {
     color: "rgba(255,255,255,0.6)",
     fontSize: 10,
-    fontWeight: "bold",
+    fontFamily: Fonts.bold,
     textTransform: "uppercase",
   },
   statVal: {
     color: "white",
     fontSize: 14,
-    fontWeight: "800",
+    fontFamily: Fonts.extraBold,
   },
   divider: {
     width: 1,

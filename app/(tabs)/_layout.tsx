@@ -1,37 +1,30 @@
 import { useDatabase } from "@/hooks/useDatabase";
 import * as Haptics from "expo-haptics";
 import { Tabs, useRouter } from "expo-router";
-import {
-  Home,
-  TrendingUp,
-  Wrench,
-  User,
-  Plus,
-} from "lucide-react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useEffect, useRef } from "react";
 import {
   Animated,
   Dimensions,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const TAB_BAR_WIDTH = SCREEN_WIDTH - 32;
-// 5 positions: Home, Progress, [Center Placeholder], Tools, Profile
-const TAB_COUNT = 5;
-const TAB_WIDTH = TAB_BAR_WIDTH / TAB_COUNT;
 
 const TABS = [
-  { name: "index",    label: "Home",     Icon: Home },
-  { name: "progress", label: "Progress", Icon: TrendingUp },
-  { name: "placeholder", label: "",      Icon: null }, // Center Placeholder for FAB
-  { name: "tools",    label: "Tools",    Icon: Wrench },
-  { name: "profile",  label: "Profile",  Icon: User },
+  { name: "index",     label: "Home",     iconActive: "home",            iconInactive: "home-outline" },
+  { name: "progress",  label: "Progress", iconActive: "trending-up",      iconInactive: "trending-up-outline" },
+  { name: "placeholder", label: "",      iconActive: null,             iconInactive: null }, // Center Placeholder for FAB
+  { name: "tools",     label: "Tools",    iconActive: "build",           iconInactive: "build-outline" },
+  { name: "profile",   label: "Profile",  iconActive: "person",          iconInactive: "person-outline" },
 ];
+
+// Design-system stage colours for the tab bar.
+const STAGE_BG = "#34343B";
+const INACTIVE_ICON = "rgba(255,255,255,0.55)";
 
 // ─── Individual Tab Item ──────────────────────────────────────────────────────
 function TabItem({
@@ -49,10 +42,7 @@ function TabItem({
 }) {
   const focused = activeIndex === index;
   const scale = useRef(new Animated.Value(1)).current;
-  const labelOpacity = useRef(new Animated.Value(focused ? 1 : 0)).current;
-  const labelTranslateY = useRef(new Animated.Value(focused ? 0 : 6)).current;
   const bgScale = useRef(new Animated.Value(focused ? 1 : 0)).current;
-  const glowOpacity = useRef(new Animated.Value(focused ? 1 : 0)).current;
 
   useEffect(() => {
     Animated.parallel([
@@ -62,37 +52,21 @@ function TabItem({
         friction: 5,
         tension: 120,
       }),
-      Animated.spring(labelOpacity, {
-        toValue: focused ? 1 : 0,
-        useNativeDriver: true,
-        friction: 6,
-      }),
-      Animated.spring(labelTranslateY, {
-        toValue: focused ? 0 : 6,
-        useNativeDriver: true,
-        friction: 6,
-      }),
       Animated.spring(bgScale, {
         toValue: focused ? 1 : 0,
         useNativeDriver: true,
         friction: 6,
         tension: 120,
       }),
-      Animated.timing(glowOpacity, {
-        toValue: focused ? 1 : 0,
-        duration: 250,
-        useNativeDriver: true,
-      }),
     ]).start();
   }, [focused]);
 
-  const { Icon } = tab;
-  
-  if (!Icon) {
+  if (!tab.iconActive) {
     return <View style={styles.tabItem} pointerEvents="none" />;
   }
 
-  const iconColor = focused ? Colors.primary : "#94A3B8";
+  const iconColor = focused ? Colors.primary : INACTIVE_ICON;
+  const iconName = focused ? tab.iconActive : tab.iconInactive;
 
   return (
     <TouchableOpacity
@@ -100,69 +74,17 @@ function TabItem({
       onPress={onPress}
       style={styles.tabItem}
     >
-
-
-      {/* Icon */}
       <Animated.View style={{ transform: [{ scale }] }}>
-        <Icon
-          size={20}
-          color={iconColor}
-          strokeWidth={focused ? 2.5 : 1.8}
-        />
+        <Ionicons name={iconName as any} size={24} color={iconColor} />
       </Animated.View>
-
-      {/* Label */}
-      <Animated.Text
-        style={[
-          styles.tabLabel,
-          {
-            color: Colors.primary,
-            opacity: labelOpacity,
-            transform: [{ translateY: labelTranslateY }],
-          },
-        ]}
-      >
-        {tab.label}
-      </Animated.Text>
-
-      {/* Active dot */}
-      {focused && (
-        <View
-          style={[styles.activeDot, { backgroundColor: Colors.primary }]}
-        />
-      )}
     </TouchableOpacity>
-  );
-}
-
-
-
-// ─── Center FAB Button ────────────────────────────────────────────────────────
-function FabButton({ Colors, insets, router }: { Colors: any; insets: any; router: any }) {
-  const handlePress = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push("/add-habit");
-  };
-
-  return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.fabWrapper, { bottom: insets.bottom + 18 }]}
-    >
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={handlePress}
-        style={[styles.fab, { backgroundColor: Colors.primary, borderColor: "#FFF" }]}
-      >
-        <Plus color="#FFF" size={26} strokeWidth={3} />
-      </TouchableOpacity>
-    </View>
   );
 }
 
 // ─── Custom Tab Bar ───────────────────────────────────────────────────────────
 function CustomTabBar(props: any) {
   const { state, navigation, Colors, insets, navigateToTab } = props;
+  const router = useRouter();
   const translateY = useRef(new Animated.Value(100)).current;
 
   useEffect(() => {
@@ -175,7 +97,7 @@ function CustomTabBar(props: any) {
   }, []);
 
   // Map state route index to visual tab index (skipping the middle placeholder)
-  const indexMap = [0, 1, 3, 4];
+  const indexMap = [0, 1, 3, 4, -1];
   const activeTabBarIndex = indexMap[state.index];
 
   return (
@@ -183,18 +105,33 @@ function CustomTabBar(props: any) {
       style={[
         styles.tabBarOuter,
         {
-          bottom: insets.bottom + 12,
-          backgroundColor: Colors.card || "#FFF",
-          borderColor: Colors.border || "transparent",
+          height: 64 + insets.bottom,
+          paddingBottom: insets.bottom,
+          backgroundColor: STAGE_BG,
           transform: [{ translateY }],
         },
       ]}
     >
-
-
       {TABS.map((tab, index) => {
         if (tab.name === "placeholder") {
-          return <View key="placeholder" style={styles.tabItem} pointerEvents="none" />;
+          return (
+            <TouchableOpacity
+              key="placeholder"
+              activeOpacity={0.85}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                const todoRoute = state.routes.find((r: any) => r.name === "todo");
+                if (todoRoute && navigation) {
+                  navigation.navigate("todo");
+                } else {
+                  router.push("/(tabs)/todo");
+                }
+              }}
+              style={styles.tabItem}
+            >
+              <Ionicons name="checkmark-done" size={24} color={state.routes[state.index]?.name === "todo" ? Colors.primary : INACTIVE_ICON} />
+            </TouchableOpacity>
+          );
         }
 
         const routeIndex = index < 2 ? index : index - 1;
@@ -232,7 +169,6 @@ function CustomTabBar(props: any) {
 export default function TabLayout() {
   const { Colors, settings } = useDatabase();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
 
   return (
     <>
@@ -246,9 +182,12 @@ export default function TabLayout() {
         <Tabs.Screen name="progress" />
         <Tabs.Screen name="tools" />
         <Tabs.Screen name="profile" />
+        <Tabs.Screen name="todo" options={{ href: null }} />
+        <Tabs.Screen name="history" options={{ href: null }} />
+        <Tabs.Screen name="reminders" options={{ href: null }} />
+        <Tabs.Screen name="habits" options={{ href: null }} />
       </Tabs>
 
-      <FabButton Colors={Colors} insets={insets} router={router} />
     </>
   );
 }
@@ -257,18 +196,20 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   tabBarOuter: {
     position: "absolute",
-    left: 16,
-    right: 16,
+    left: 0,
+    right: 0,
+    bottom: 0,
     height: 64,
-    borderRadius: 32,
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
     elevation: 12,
     shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowOffset: { width: 0, height: -4 },
     shadowRadius: 12,
+    overflow: "hidden",
   },
 
   tabItem: {
@@ -278,18 +219,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingTop: 8,
     gap: 2,
-  },
-  glowRing: {
-    position: "absolute",
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-  },
-  tabLabel: {
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.3,
-    textTransform: "uppercase",
   },
   activeDot: {
     position: "absolute",
@@ -307,12 +236,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     zIndex: 10000,
   },
-  fabGlow: {
-    position: "absolute",
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-  },
   fab: {
     width: 54,
     height: 54,
@@ -320,10 +243,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     elevation: 8,
-    shadowColor: "#F472B6",
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
+    shadowColor: "#E84AAE",
+    shadowOpacity: 0.45,
+    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: 16,
     borderWidth: 2,
   },
 });

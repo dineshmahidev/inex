@@ -13,7 +13,7 @@ import {
   StatusBar,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
+
 import { useRouter } from "expo-router";
 import { useDatabase } from "@/hooks/useDatabase";
 import { AudioModule, RecordingPresets, setAudioModeAsync, requestRecordingPermissionsAsync, createAudioPlayer } from "expo-audio";
@@ -60,11 +60,9 @@ export default function ManifestationScreen() {
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const insightAnim = useRef(new Animated.Value(1)).current;
 
-  useFocusEffect(
-    React.useCallback(() => {
-      loadManifestations();
-    }, [])
-  );
+  useEffect(() => {
+    loadManifestations();
+  }, []);
 
   useEffect(() => {
     const insightTimer = setInterval(() => {
@@ -209,13 +207,15 @@ export default function ManifestationScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle="light-content" />
 
       {/* ── HEADER ── */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push("/(tabs)/tools")} style={styles.backBtn}>
-          <Text style={styles.backArrow}>‹</Text>
-        </TouchableOpacity>
+        {router.canGoBack() ? (
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Text style={styles.backArrow}>‹</Text>
+          </TouchableOpacity>
+        ) : null}
         <Text style={styles.headerTitle}>✨ Manifestation</Text>
         <TouchableOpacity style={[styles.addBtn]} onPress={() => setShowWriteModal(true)}>
           <Text style={styles.addBtnText}>＋</Text>
@@ -463,7 +463,7 @@ export default function ManifestationScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAFAFA" },
+  container: { flex: 1, backgroundColor: "#34343B" },
 
   // ── HEADER ──
   header: {
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 4 },
   backArrow: { fontSize: 32, color: "#171717", lineHeight: 36 },
-  headerTitle: { fontSize: 20, fontWeight: "800", color: "#171717" },
+  headerTitle: { fontSize: 20, fontWeight: "800", color: "#FFFFFF" },
   addBtn: {
     width: 36, height: 36, borderRadius: 18,
     backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center",
