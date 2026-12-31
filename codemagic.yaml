@@ -59,8 +59,8 @@ workflows:
               -Pandroid.injected.signing.key.alias=$ANDROID_KEY_ALIAS \
               -Pandroid.injected.signing.key.password=$ANDROID_KEY_PASSWORD
           else
-            echo "No keystore file found. Building unsigned Debug APK..."
-            ./gradlew assembleDebug
+            echo "No keystore file found. Building Release AAB/APK and Debug APK..."
+            ./gradlew bundleRelease assembleRelease assembleDebug
           fi
     artifacts:
       - android/app/build/outputs/apk/release/*.apk
