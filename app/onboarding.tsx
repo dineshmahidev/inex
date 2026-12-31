@@ -8,7 +8,8 @@ import {
   Image, 
   KeyboardAvoidingView, 
   Platform,
-  ScrollView
+  ScrollView,
+  Alert
 } from 'react-native';
 import { useDatabase } from '@/hooks/useDatabase';
 import { Fonts } from '@/constants/fonts';
@@ -16,9 +17,10 @@ import { useRouter } from 'expo-router';
 import { Camera, User, ArrowRight } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { requestPersistentFolder } from '@/utils/persistentStorage';
 
 export default function OnboardingScreen() {
-  const { settings, setSettings, Colors } = useDatabase();
+  const { settings, setSettings, restoreFromPersistentFolder, Colors } = useDatabase();
   const router = useRouter();
   const [name, setName] = useState('');
   const [image, setImage] = useState<string | null>(null);
@@ -31,6 +33,27 @@ export default function OnboardingScreen() {
       quality: 0.5,
     });
     if (!result.canceled) setImage(result.assets[0].uri);
+  };
+
+  const handleRestoreOldData = async () => {
+    if (Platform.OS !== 'android') {
+      Alert.alert('Not Available', 'Old data restore from folder is supported on Android only.');
+      return;
+    }
+    try {
+      const uri = await requestPersistentFolder();
+      if (!uri) return;
+      const result = await restoreFromPersistentFolder(uri);
+      if (result.restored) {
+        Alert.alert('Old Data Restored', 'Tracksy found your old backup and loaded it.', [
+          { text: 'OK', onPress: () => router.replace('/') },
+        ]);
+      } else {
+        Alert.alert('No Old Backup Found', 'This folder has no old Tracksy backup. Pick your old Tracksy folder.');
+      }
+    } catch (e) {
+      Alert.alert('Restore Failed', 'Could not restore old data.');
+    }
   };
 
   const handleFinish = () => {
@@ -125,6 +148,10 @@ export default function OnboardingScreen() {
             <ArrowRight size={20} color="#000" />
           </TouchableOpacity>
 
+          <TouchableOpacity style={styles.restoreBtn} onPress={handleRestoreOldData}>
+            <Text style={[styles.restoreBtnText, { color: Colors.primary }]}>RESTORE OLD DATA</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity style={styles.skipBtn} onPress={() => {
             setSettings({ ...settings, hasOnboarded: true });
             router.replace('/(tabs)');
@@ -156,6 +183,8 @@ const styles = StyleSheet.create({
   currencyText: { fontSize: 22, fontFamily: 'Poppins_600SemiBold' },
   btn: { height: 64, borderRadius: 20, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 15 },
   btnText: { fontSize: 16, fontFamily: Fonts.black, letterSpacing: 1 },
+  restoreBtn: { marginTop: 16, alignItems: 'center', padding: 10 },
+  restoreBtnText: { fontSize: 12, fontFamily: 'Poppins_700Bold', letterSpacing: 0.5 },
   skipBtn: { marginTop: 20, alignItems: 'center', padding: 10 },
   skipBtnText: { fontSize: 12, fontFamily: 'Poppins_700Bold', textDecorationLine: 'underline' },
 });

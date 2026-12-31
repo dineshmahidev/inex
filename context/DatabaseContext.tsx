@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Notifications from 'expo-notifications';
 import { parseFinancialText } from '@/utils/billParser';
-import { readPersistentBackup, writePersistentBackup, clearPersistentBackup } from '@/utils/persistentStorage';
+import { readPersistentBackupWithPath, readBackupFromFolder, writePersistentBackup, clearPersistentBackup, getFolderDisplayPath } from '@/utils/persistentStorage';
 
 const KEYS = {
   DATA: '@smart_data_v4',
@@ -163,6 +163,9 @@ interface DatabaseContextType {
   smsBills: { id: string; name: string; amount: number; dueDay: number; type: 'bill'|'emi'|'loan' }[];
   setSmsBills: React.Dispatch<React.SetStateAction<{ id: string; name: string; amount: number; dueDay: number; type: 'bill'|'emi'|'loan' }[]>>;
   saveToSafetyFile: () => Promise<void>;
+  restoreNotice: { counts: { transactions: number; reminders: number; notes: number; todos: number; habits: number; voiceNotes: number }; path: string } | null;
+  clearRestoreNotice: () => void;
+  restoreFromPersistentFolder: (dirUri: string) => Promise<{ restored: boolean; counts: { transactions: number; reminders: number; notes: number; todos: number; habits: number; voiceNotes: number } }>;
 }
 
 const DatabaseContext = createContext<DatabaseContextType | undefined>(undefined);
@@ -189,6 +192,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   });
 
   const [isLoading, setIsLoading] = useState(true);
+  const [restoreNotice, setRestoreNotice] = useState<{ counts: { transactions: number; reminders: number; notes: number; todos: number; habits: number; voiceNotes: number }; path: string } | null>(null);
   const [globalMonth, setGlobalMonth] = useState<Date>(new Date());
 
   const baseColors = settings.theme === 'light' ? Theme.light : Theme.dark;
@@ -252,8 +256,13 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Also recover from persistent (uninstall-surviving) folder if available
-      const persistentData = await readPersistentBackup();
-      if (persistentData) {
+      const persistentBackup = await readPersistentBackupWithPath();
+      if (persistentBackup) {
+        const persistentData = persistentBackup.data;
+        const before = {
+          tx: loadedTx.length, rem: loadedRem.length, note: loadedNote.length,
+          todo: loadedTodo.length, habit: loadedHabit.length, voice: loadedVoice.length,
+        };
         loadedTx = mergeLists(loadedTx, persistentData.transactions || []);
         loadedRem = mergeLists(loadedRem, persistentData.reminders || []);
         loadedNote = mergeLists(loadedNote, persistentData.notes || []);
@@ -261,6 +270,17 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         loadedHabit = mergeLists(loadedHabit, persistentData.habits || []);
         loadedVoice = mergeLists(loadedVoice, persistentData.voiceNotes || []);
         loadedSet = { ...(persistentData.settings || {}), ...loadedSet };
+        const restored = {
+          transactions: loadedTx.length - before.tx,
+          reminders: loadedRem.length - before.rem,
+          notes: loadedNote.length - before.note,
+          todos: loadedTodo.length - before.todo,
+          habits: loadedHabit.length - before.habit,
+          voiceNotes: loadedVoice.length - before.voice,
+        };
+        if (Object.values(restored).some(n => n > 0)) {
+          setRestoreNotice({ counts: restored, path: persistentBackup.path });
+        }
       }
 
       // 3. Scan and merge legacy keys in order (for app upgrade migrations)
@@ -402,6 +422,64 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       console.log("Safety recovery check failed:", e);
     }
     return null;
+  };
+
+  const restoreFromPersistentFolder = async (dirUri: string) => {
+    const emptyCounts = { transactions: 0, reminders: 0, notes: 0, todos: 0, habits: 0, voiceNotes: 0 };
+    try {
+      const data = await readBackupFromFolder(dirUri);
+      if (!data) return { restored: false, counts: emptyCounts };
+
+      const before = {
+        tx: transactions.length, rem: reminders.length, note: notes.length,
+        todo: todos.length, habit: habits.length, voice: voiceNotes.length,
+      };
+      const mergedTx = mergeLists(transactions, data.transactions || []);
+      const mergedCat = mergeLists(categories, data.categories || []);
+      const mergedRem = mergeLists(reminders, data.reminders || []);
+      const mergedNote = mergeLists(notes, data.notes || []);
+      const mergedTodo = mergeLists(todos, data.todos || []);
+      const mergedHabit = mergeLists(habits, data.habits || []);
+      const mergedVoice = mergeLists(voiceNotes, data.voiceNotes || []);
+      const mergedSet = { ...settings, ...(data.settings || {}) };
+
+      setTransactions(mergedTx);
+      setCategories(mergedCat);
+      setReminders(mergedRem);
+      setNotes(mergedNote);
+      setTodos(mergedTodo);
+      setHabits(mergedHabit);
+      setVoiceNotes(mergedVoice);
+      setSettings(mergedSet);
+
+      await Promise.all([
+        AsyncStorage.setItem(KEYS.DATA, JSON.stringify(mergedTx)),
+        AsyncStorage.setItem(KEYS.CATS, JSON.stringify(mergedCat)),
+        AsyncStorage.setItem(KEYS.REMINDERS, JSON.stringify(mergedRem)),
+        AsyncStorage.setItem(KEYS.SETTINGS, JSON.stringify(mergedSet)),
+        AsyncStorage.setItem(KEYS.NOTES, JSON.stringify(mergedNote)),
+        AsyncStorage.setItem(KEYS.TODOS, JSON.stringify(mergedTodo)),
+        AsyncStorage.setItem(KEYS.HABITS, JSON.stringify(mergedHabit)),
+        AsyncStorage.setItem(KEYS.VOICE, JSON.stringify(mergedVoice)),
+      ]);
+
+      const counts = {
+        transactions: mergedTx.length - before.tx,
+        reminders: mergedRem.length - before.rem,
+        notes: mergedNote.length - before.note,
+        todos: mergedTodo.length - before.todo,
+        habits: mergedHabit.length - before.habit,
+        voiceNotes: mergedVoice.length - before.voice,
+      };
+      const restored = Object.values(counts).some(n => n > 0);
+      if (restored) {
+        setRestoreNotice({ counts, path: getFolderDisplayPath(dirUri) });
+      }
+      return { restored, counts };
+    } catch (e) {
+      console.warn('restoreFromPersistentFolder failed', e);
+      return { restored: false, counts: emptyCounts };
+    }
   };
 
   const saveToSafetyFile = async () => {
@@ -788,7 +866,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         clearAllData, exportData, importData, detectCategory,
         globalMonth, setGlobalMonth,
         smsBills, setSmsBills,
-        saveToSafetyFile
+        saveToSafetyFile,
+        restoreNotice,
+        clearRestoreNotice: () => setRestoreNotice(null),
+        restoreFromPersistentFolder,
       }}
     >
       {children}

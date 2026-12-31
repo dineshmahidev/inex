@@ -559,7 +559,7 @@ export default function RemindersScreen() {
                   onPress={() => { setShowDetailsModal(false); setSelectedReminder(null); }}
                   style={styles.reportBackBtn}
                 >
-                  <ChevronLeft size={22} color="#475569" />
+                  <ChevronLeft size={22} color="#FFFFFF" />
                 </TouchableOpacity>
                 <Text style={styles.reportHeaderTitle}>Bill Report</Text>
                 <TouchableOpacity
@@ -569,7 +569,7 @@ export default function RemindersScreen() {
                   }}
                   style={styles.reportEditBtn}
                 >
-                  <Edit2 size={18} color="#475569" />
+                  <Edit2 size={18} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
 
@@ -579,7 +579,7 @@ export default function RemindersScreen() {
                   style={[styles.tabButton, detailTab === "progress" && [styles.tabButtonActive, { backgroundColor: `${Colors.primary}15`, borderColor: Colors.primary }]]}
                   onPress={() => setDetailTab("progress")}
                 >
-                  <Calendar size={15} color={detailTab === "progress" ? Colors.primary : "#64748B"} />
+                  <Calendar size={15} color={detailTab === "progress" ? Colors.primary : "rgba(255,255,255,0.6)"} />
                   <Text style={[styles.tabButtonText, detailTab === "progress" && { color: Colors.primary }]}>
                     Progress
                   </Text>
@@ -588,7 +588,7 @@ export default function RemindersScreen() {
                   style={[styles.tabButton, detailTab === "history" && [styles.tabButtonActive, { backgroundColor: `${Colors.primary}15`, borderColor: Colors.primary }]]}
                   onPress={() => setDetailTab("history")}
                 >
-                  <Clock size={15} color={detailTab === "history" ? Colors.primary : "#64748B"} />
+                  <Clock size={15} color={detailTab === "history" ? Colors.primary : "rgba(255,255,255,0.6)"} />
                   <Text style={[styles.tabButtonText, detailTab === "history" && { color: Colors.primary }]}>
                     History
                   </Text>
@@ -1477,22 +1477,20 @@ const styles = StyleSheet.create({
   saveBtnTxt: { color: "#FFF", fontSize: 16, fontWeight: "800" },
 
   // Full Screen Report Styles
-  fullScreenReport: { flex: 1, backgroundColor: "#F8FAFC" },
+  fullScreenReport: { flex: 1, backgroundColor: "#34343B" },
   reportHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingVertical: 14,
-    backgroundColor: "#FFF",
-    borderBottomWidth: 1,
-    borderColor: "#E2E8F0",
+    backgroundColor: "#34343B",
   },
   reportBackBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "rgba(255,255,255,0.1)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1500,23 +1498,21 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "rgba(255,255,255,0.1)",
     alignItems: "center",
     justifyContent: "center",
   },
   reportHeaderTitle: {
     fontSize: 18,
     fontWeight: "900",
-    color: "#1E293B",
+    color: "#FFFFFF",
     letterSpacing: -0.3,
   },
   tabContainer: {
     flexDirection: "row",
     paddingHorizontal: 20,
     paddingVertical: 12,
-    backgroundColor: "#FFF",
-    borderBottomWidth: 1,
-    borderColor: "#E2E8F0",
+    backgroundColor: "#34343B",
     gap: 10,
   },
   tabButton: {
@@ -1527,12 +1523,12 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "rgba(255,255,255,0.06)",
     borderWidth: 1.5,
-    borderColor: "#F1F5F9",
+    borderColor: "rgba(255,255,255,0.15)",
   },
   tabButtonActive: {},
-  tabButtonText: { fontSize: 13, fontWeight: "800", color: "#64748B" },
+  tabButtonText: { fontSize: 13, fontWeight: "800", color: "rgba(255,255,255,0.6)" },
   tabButtonTextActive: {},
   reportScrollContent: {
     paddingHorizontal: 20,
@@ -1547,9 +1543,9 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 20,
     paddingVertical: 14,
-    backgroundColor: "#FFF",
+    backgroundColor: "#34343B",
     borderTopWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "rgba(255,255,255,0.15)",
   },
   reportActionsBtns: {
     flexDirection: "row",
@@ -1563,20 +1559,20 @@ const styles = StyleSheet.create({
   payCountLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#6B7280",
+    color: "rgba(255,255,255,0.7)",
   },
   payCountChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: "#E5E7EB",
-    backgroundColor: "#F8FAFC",
+    borderColor: "rgba(255,255,255,0.18)",
+    backgroundColor: "rgba(255,255,255,0.06)",
   },
   payCountTxt: {
     fontSize: 12,
     fontWeight: "800",
-    color: "#6B7280",
+    color: "rgba(255,255,255,0.7)",
   },
   reportActionBtn: {
     flex: 1,
@@ -1610,42 +1606,42 @@ const styles = StyleSheet.create({
   detailHeader: { flexDirection: "row", alignItems: "center", marginBottom: 18 },
   detailIconContainer: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center" },
   detailIcon: { fontSize: 24 },
-  detailName: { fontSize: 22, fontWeight: "900", color: "#111827", letterSpacing: -0.5 },
-  detailAmountCard: { backgroundColor: "#F8FAFC", borderRadius: 20, padding: 18, marginBottom: 20, borderWidth: 1, borderColor: "#E2E8F0" },
-  detailAmountLabel: { fontSize: 12, color: "#64748B", fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 },
+  detailName: { fontSize: 22, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.5 },
+  detailAmountCard: { backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 20, padding: 18, marginBottom: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.15)" },
+  detailAmountLabel: { fontSize: 12, color: "rgba(255,255,255,0.6)", fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 },
   detailAmountValue: { fontSize: 32, fontWeight: "900", marginVertical: 6, letterSpacing: -1 },
   detailCycleRow: { marginTop: 4, gap: 6 },
-  detailCycleText: { fontSize: 13, color: "#475569", fontWeight: "600" },
+  detailCycleText: { fontSize: 13, color: "rgba(255,255,255,0.75)", fontWeight: "600" },
   paidBadgeContainer: { backgroundColor: "#ECFDF5", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, alignSelf: "flex-start", marginTop: 4 },
   paidBadgeText: { color: "#059669", fontSize: 11, fontWeight: "800" },
   pendingBadgeContainer: { backgroundColor: "#FFFBEB", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, alignSelf: "flex-start", marginTop: 4 },
   pendingBadgeText: { color: "#D97706", fontSize: 11, fontWeight: "800" },
-  detailsSectionTitle: { fontSize: 15, fontWeight: "800", color: "#1E293B", marginTop: 12, marginBottom: 10, letterSpacing: -0.2 },
-  emptyTenorCard: { backgroundColor: "#F8FAFC", borderRadius: 20, padding: 16, marginBottom: 16, borderStyle: "dashed", borderWidth: 1.5, borderColor: "#CBD5E1" },
-  emptyTenorTitle: { fontSize: 14, fontWeight: "800", color: "#475569", marginBottom: 4 },
-  emptyTenorDesc: { fontSize: 12, color: "#64748B", lineHeight: 18, marginBottom: 12 },
+  detailsSectionTitle: { fontSize: 15, fontWeight: "800", color: "#FFFFFF", marginTop: 12, marginBottom: 10, letterSpacing: -0.2 },
+  emptyTenorCard: { backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 20, padding: 16, marginBottom: 16, borderStyle: "dashed", borderWidth: 1.5, borderColor: "rgba(255,255,255,0.25)" },
+  emptyTenorTitle: { fontSize: 14, fontWeight: "800", color: "#FFFFFF", marginBottom: 4 },
+  emptyTenorDesc: { fontSize: 12, color: "rgba(255,255,255,0.6)", lineHeight: 18, marginBottom: 12 },
   metricsRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
-  metricItemCard: { flex: 1, backgroundColor: "#FFF", borderRadius: 16, padding: 12, alignItems: "center", borderWidth: 1, borderColor: "#E2E8F0" },
-  metricItemVal: { fontSize: 20, fontWeight: "900", color: "#1E293B" },
-  metricItemLabel: { fontSize: 11, color: "#64748B", fontWeight: "600", marginTop: 2 },
-  valueAnalyticsCard: { backgroundColor: "#FFF", borderRadius: 20, padding: 16, marginBottom: 20, borderWidth: 1, borderColor: "#E2E8F0" },
+  metricItemCard: { flex: 1, backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 16, padding: 12, alignItems: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.15)" },
+  metricItemVal: { fontSize: 20, fontWeight: "900", color: "#FFFFFF" },
+  metricItemLabel: { fontSize: 11, color: "rgba(255,255,255,0.6)", fontWeight: "600", marginTop: 2 },
+  valueAnalyticsCard: { backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 20, padding: 16, marginBottom: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.15)" },
   valueRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginVertical: 4 },
-  valueLabel: { fontSize: 13, color: "#64748B", fontWeight: "600" },
-  valueVal: { fontSize: 14, color: "#1E293B", fontWeight: "800" },
-  valueDivider: { height: 1, backgroundColor: "#F1F5F9", marginVertical: 8 },
-  detailBarBg: { height: 8, backgroundColor: "#F1F5F9", borderRadius: 4, overflow: "hidden", marginTop: 14, marginBottom: 6 },
+  valueLabel: { fontSize: 13, color: "rgba(255,255,255,0.6)", fontWeight: "600" },
+  valueVal: { fontSize: 14, color: "#FFFFFF", fontWeight: "800" },
+  valueDivider: { height: 1, backgroundColor: "rgba(255,255,255,0.15)", marginVertical: 8 },
+  detailBarBg: { height: 8, backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 4, overflow: "hidden", marginTop: 14, marginBottom: 6 },
   detailBarFill: { height: 8, borderRadius: 4 },
-  detailBarLabel: { fontSize: 11, color: "#64748B", fontWeight: "600" },
+  detailBarLabel: { fontSize: 11, color: "rgba(255,255,255,0.6)", fontWeight: "600" },
   tenorGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 20 },
   tenorGridItem: { width: (width - 48 - 30) / 5, height: 48, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   tenorGridItemActive: { borderWidth: 1.5, shadowColor: "#F59E0B", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 1 },
   tenorGridText: { fontSize: 12, fontWeight: "800" },
   tenorStatusText: { fontSize: 8, fontWeight: "700", marginTop: 1 },
-  historyCard: { backgroundColor: "#FFF", borderRadius: 18, padding: 12, marginBottom: 20, borderWidth: 1, borderColor: "#E2E8F0" },
-  historyItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#F1F5F9" },
+  historyCard: { backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 18, padding: 12, marginBottom: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.15)" },
+  historyItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.12)" },
   historyLeft: { gap: 2 },
-  historyDate: { fontSize: 13, color: "#1E293B", fontWeight: "700" },
-  historyTime: { fontSize: 10, color: "#94A3B8", fontWeight: "600" },
+  historyDate: { fontSize: 13, color: "#FFFFFF", fontWeight: "700" },
+  historyTime: { fontSize: 10, color: "rgba(255,255,255,0.5)", fontWeight: "600" },
   historyAmount: { fontSize: 14, color: "#10B981", fontWeight: "800" },
   detailActionsRow: { flexDirection: "row", gap: 10, marginBottom: 12 },
   detailActionBtn: { flex: 1, paddingVertical: 14, borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 1 },

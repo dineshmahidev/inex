@@ -10,27 +10,29 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
-  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatInputWithCommas } from '@/constants/theme';
 import { useDatabase } from '@/hooks/useDatabase';
 import * as Haptics from 'expo-haptics';
 import { interstitialAdManager } from '@/utils/ads';
+import {
+  TrendingUp, TrendingDown, Pencil, Tag, Sparkles, X,
+  Coffee, Car, Zap, CreditCard, Wallet, Briefcase,
+  ShoppingBag, Heart, Film, GraduationCap,
+} from 'lucide-react-native';
 
-const { width } = Dimensions.get('window');
-
-const EMOJI_MAP: Record<string, string> = {
-  'Food & Dining': '🍔',
-  'Travel & Cabs': '🚕',
-  'Home Bills': '🏠',
-  'EMI & Loans': '💳',
-  'Salary': '💼',
-  'Other Income': '✨',
-  'Shopping': '🛍️',
-  'Health': '💊',
-  'Entertainment': '🎬',
-  'Education': '📚',
+const CAT_ICON: Record<string, any> = {
+  'Food & Dining': Coffee,
+  'Travel & Cabs': Car,
+  'Home Bills': Zap,
+  'EMI & Loans': CreditCard,
+  'Salary': Wallet,
+  'Other Income': Briefcase,
+  'Shopping': ShoppingBag,
+  'Health': Heart,
+  'Entertainment': Film,
+  'Education': GraduationCap,
 };
 
 interface AddTransactionModalProps {
@@ -118,10 +120,11 @@ export function AddTransactionModal({
 
   const filteredCats = categories.filter((c) => c.type === type);
   const isIncome = type === 'income';
+  const accent = isIncome ? '#10B981' : Colors.primary;
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false}>
-      <SafeAreaView style={styles.fullScreenContainer} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
@@ -129,34 +132,41 @@ export function AddTransactionModal({
           <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.fullScreenContent}
+            contentContainerStyle={styles.content}
           >
-            {/* Title */}
-            <View style={styles.sheetTitleRow}>
-              <Text style={styles.sheetTitle}>
-                {initialData ? '✏️ Edit Transaction' : '💸 New Transaction'}
-              </Text>
-              <TouchableOpacity onPress={onClose} style={styles.sheetClose}>
-                <Text style={styles.sheetCloseText}>✕</Text>
+            {/* Header */}
+            <View style={styles.headerRow}>
+              <View style={styles.headerLeft}>
+                <View style={[styles.headerIcon, { backgroundColor: accent + '25' }]}>
+                  {initialData ? <Pencil size={18} color={accent} /> : <TrendingDown size={18} color={accent} />}
+                </View>
+                <Text style={styles.title}>
+                  {initialData ? 'Edit Transaction' : 'New Transaction'}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                <X size={16} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
             {/* Income / Expense Toggle */}
             <View style={styles.typeToggle}>
               <TouchableOpacity
-                style={[styles.typeBtn, isIncome && styles.typeBtnIncome]}
+                style={[styles.typeBtn, isIncome && { backgroundColor: '#10B981' }]}
                 onPress={() => setType('income')}
+                activeOpacity={0.8}
               >
-                <Text style={styles.typeBtnIcon}>📈</Text>
+                <TrendingUp size={17} color={isIncome ? '#FFFFFF' : 'rgba(255,255,255,0.55)'} />
                 <Text style={[styles.typeBtnText, isIncome && styles.typeBtnTextActive]}>
                   Income
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.typeBtn, !isIncome && styles.typeBtnExpense]}
+                style={[styles.typeBtn, !isIncome && { backgroundColor: Colors.primary }]}
                 onPress={() => setType('expense')}
+                activeOpacity={0.8}
               >
-                <Text style={styles.typeBtnIcon}>📉</Text>
+                <TrendingDown size={17} color={!isIncome ? '#FFFFFF' : 'rgba(255,255,255,0.55)'} />
                 <Text style={[styles.typeBtnText, !isIncome && styles.typeBtnTextActive]}>
                   Expense
                 </Text>
@@ -164,14 +174,14 @@ export function AddTransactionModal({
             </View>
 
             {/* Amount Input */}
-            <View style={[styles.amountBox, { borderColor: isIncome ? '#10B981' : Colors.primary }]}>
-              <Text style={[styles.amountPrefix, { color: isIncome ? '#10B981' : Colors.primary }]}>
+            <View style={[styles.amountBox, { borderColor: accent }]}>
+              <Text style={[styles.amountPrefix, { color: accent }]}>
                 {isIncome ? '+' : '-'}
               </Text>
               <TextInput
-                style={[styles.amountInput, { color: isIncome ? '#10B981' : Colors.primary }]}
+                style={[styles.amountInput, { color: accent }]}
                 placeholder="0.00"
-                placeholderTextColor="#D1D5DB"
+                placeholderTextColor="rgba(255,255,255,0.25)"
                 keyboardType="decimal-pad"
                 value={amount}
                 onChangeText={(text) => setAmount(formatInputWithCommas(text))}
@@ -181,24 +191,31 @@ export function AddTransactionModal({
 
             {/* Note Input */}
             <View style={styles.noteBox}>
-              <Text style={styles.inputLabel}>📝 Note</Text>
+              <View style={styles.labelRow}>
+                <Pencil size={13} color="rgba(255,255,255,0.65)" />
+                <Text style={styles.inputLabel}>Note</Text>
+              </View>
               <TextInput
                 style={styles.noteInput}
                 placeholder="What was this for?"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor="rgba(255,255,255,0.35)"
                 value={note}
                 onChangeText={setNote}
                 multiline
               />
               {isAiSuggesting && (
                 <View style={styles.aiTag}>
-                  <Text style={styles.aiTagText}>✨ AI auto-categorized</Text>
+                  <Sparkles size={11} color="#10B981" />
+                  <Text style={styles.aiTagText}>AI auto-categorized</Text>
                 </View>
               )}
             </View>
 
             {/* Category Picker */}
-            <Text style={styles.inputLabel}>🏷️ Category</Text>
+            <View style={styles.labelRow}>
+              <Tag size={13} color="rgba(255,255,255,0.65)" />
+              <Text style={styles.inputLabel}>Category</Text>
+            </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -207,18 +224,17 @@ export function AddTransactionModal({
             >
               {filteredCats.map((cat) => {
                 const isSelected = categoryId === cat.id;
+                const CatIcon = CAT_ICON[cat.name] || Tag;
                 return (
                   <TouchableOpacity
                     key={cat.id}
                     style={[
                       styles.catChip,
-                      isSelected && { backgroundColor: cat.color + '20', borderColor: cat.color, borderWidth: 1.5 },
+                      isSelected && { backgroundColor: cat.color + '25', borderColor: cat.color },
                     ]}
                     onPress={() => setCategoryId(cat.id)}
                   >
-                    <Text style={styles.catChipEmoji}>
-                      {EMOJI_MAP[cat.name] || '📌'}
-                    </Text>
+                    <CatIcon size={15} color={isSelected ? cat.color : 'rgba(255,255,255,0.65)'} />
                     <Text style={[styles.catChipText, isSelected && { color: cat.color }]}>
                       {cat.name}
                     </Text>
@@ -231,7 +247,7 @@ export function AddTransactionModal({
             <TouchableOpacity
               style={[
                 styles.saveBtn,
-                { backgroundColor: isIncome ? '#10B981' : Colors.primary, shadowColor: isIncome ? '#10B981' : Colors.primary },
+                { backgroundColor: accent, shadowColor: accent },
                 isSubmitting && { opacity: 0.7 },
               ]}
               onPress={handleSave}
@@ -239,7 +255,7 @@ export function AddTransactionModal({
               activeOpacity={0.8}
             >
               <Text style={styles.saveBtnText}>
-                {isSubmitting ? 'Saving…' : initialData ? 'Update Transaction' : '+ Add Transaction'}
+                {isSubmitting ? 'Saving…' : initialData ? 'Update Transaction' : 'Add Transaction'}
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -250,73 +266,37 @@ export function AddTransactionModal({
 }
 
 const styles = StyleSheet.create({
-  fullScreenContainer: { flex: 1, backgroundColor: '#FFFFFF' },
-  fullScreenContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 34 },
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
-  },
-  dismissArea: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#34343B' },
+  content: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 34 },
 
-  sheet: {
-    backgroundColor: '#FFF',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    maxHeight: '90%',
-    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#E5E7EB',
-    alignSelf: 'center',
-    marginTop: 12,
-    marginBottom: 4,
-  },
-  scrollContent: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 16 },
-
-  titleRow: {
+  headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 20,
   },
-  sheetTitleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  headerIcon: {
+    width: 36, height: 36, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center',
   },
-  sheetTitle: { fontSize: 18, fontWeight: '800', color: '#171717' },
+  title: { fontSize: 19, fontWeight: '800', color: '#FFFFFF' },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 34, height: 34, borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center', justifyContent: 'center',
   },
-  closeBtnText: { fontSize: 14, color: '#6B7280', fontWeight: '700' },
-  sheetClose: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetCloseText: { fontSize: 14, color: '#6B7280', fontWeight: '700' },
 
   // Type Toggle
   typeToggle: {
     flexDirection: 'row',
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#2A2A32',
     borderRadius: 18,
     padding: 5,
     marginBottom: 20,
     gap: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   typeBtn: {
     flex: 1,
@@ -327,48 +307,35 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 14,
   },
-  typeBtnIncome: {
-    backgroundColor: '#DCFCE7',
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  typeBtnExpense: {
-    backgroundColor: '#FFF0F6',
-    shadowColor: '#F472B6',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  typeBtnIcon: { fontSize: 18 },
-  typeBtnText: { fontSize: 15, fontWeight: '700', color: '#9CA3AF' },
-  typeBtnTextActive: { color: '#171717' },
+  typeBtnText: { fontSize: 14, fontWeight: '700', color: 'rgba(255,255,255,0.55)' },
+  typeBtnTextActive: { color: '#FFFFFF' },
 
   // Amount
   amountBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 2,
+    backgroundColor: '#2A2A32',
+    borderWidth: 1.5,
     borderRadius: 20,
     paddingHorizontal: 20,
     paddingVertical: 10,
     marginBottom: 20,
   },
-  amountPrefix: { fontSize: 36, fontWeight: '900', marginRight: 4 },
-  amountInput: { flex: 1, fontSize: 40, fontWeight: '900', letterSpacing: -1 },
+  amountPrefix: { fontSize: 32, fontWeight: '900', marginRight: 4 },
+  amountInput: { flex: 1, fontSize: 38, fontWeight: '900', letterSpacing: -1 },
 
   // Note
-  noteBox: { marginBottom: 20, position: 'relative' },
-  inputLabel: { fontSize: 13, fontWeight: '700', color: '#374151', marginBottom: 8 },
+  noteBox: { marginBottom: 22, position: 'relative' },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  inputLabel: { fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.65)' },
   noteInput: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#2A2A32',
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
     padding: 14,
     fontSize: 15,
-    color: '#171717',
+    color: '#FFFFFF',
     minHeight: 64,
     textAlignVertical: 'top',
   },
@@ -376,7 +343,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -20,
     right: 0,
-    backgroundColor: '#F0FDF4',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(16,185,129,0.18)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
@@ -384,8 +354,8 @@ const styles = StyleSheet.create({
   aiTagText: { fontSize: 11, color: '#10B981', fontWeight: '700' },
 
   // Category
-  catScroll: { marginBottom: 24, marginHorizontal: -24 },
-  catScrollContent: { paddingHorizontal: 24, gap: 10 },
+  catScroll: { marginBottom: 24, marginHorizontal: -22 },
+  catScrollContent: { paddingHorizontal: 22, gap: 10 },
   catChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -393,12 +363,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 14,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#2A2A32',
     borderWidth: 1.5,
-    borderColor: '#F3F4F6',
+    borderColor: 'rgba(255,255,255,0.12)',
   },
-  catChipEmoji: { fontSize: 18 },
-  catChipText: { fontSize: 13, fontWeight: '700', color: '#6B7280' },
+  catChipText: { fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.75)' },
 
   // Save
   saveBtn: {

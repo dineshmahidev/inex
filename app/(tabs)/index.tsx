@@ -1,7 +1,7 @@
 import { useDatabase } from "@/hooks/useDatabase";
 import { shadows } from "@/constants/shadows";
 import { useRouter } from "expo-router";
-import { Bell, Sparkles, Plus, Check, Share2, ListTodo, Target, Notebook, Mic, Wallet, TrendingUp, Droplets, Dumbbell, Footprints, Brain, Moon, BookOpen, Apple, Pill, Palette, Music, PenTool, Laptop, Leaf, Sprout, Smile, Brush, Heart, Star, Zap } from "lucide-react-native";
+import { Bell, Sparkles, Plus, Check, Share2, ListTodo, Target, Notebook, Mic, Wallet, TrendingUp, Droplets, Dumbbell, Footprints, Brain, Moon, BookOpen, Apple, Pill, Palette, Music, PenTool, Laptop, Leaf, Sprout, Smile, Brush, Heart, Star, Zap, Activity, Trophy, Coffee, Book } from "lucide-react-native";
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   DeviceEventEmitter,
@@ -41,7 +41,8 @@ const HABIT_ICON_MAP: Record<string, any> = {
   moon: Moon, book: BookOpen, apple: Apple, pill: Pill, wallet: Wallet,
   palette: Palette, music: Music, pen: PenTool, laptop: Laptop, leaf: Leaf,
   sprout: Sprout, smile: Smile, brush: Brush, target: Target, heart: Heart,
-  star: Star, zap: Zap,
+  star: Star, zap: Zap, activity: Activity, trophy: Trophy, coffee: Coffee,
+  book2: Book,
 };
 
 const lottieCache: Record<string, any> = {};
@@ -1117,23 +1118,24 @@ export default function TracksyHomeScreen() {
 
     {/* ── VIEW ALL HABITS MODAL ── */}
     <Modal visible={showViewAll} animationType="slide" transparent={false}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }} edges={["top", "bottom"]}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, paddingHorizontal: 24, paddingTop: 16 }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: '#171717' }}>
-            All Habits
-          </Text>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: "#34343B" }} edges={["top", "bottom"]}>
+        <View style={styles.viewAllHeader}>
+          <View>
+            <Text style={styles.viewAllTitle}>All Habits</Text>
+            <Text style={styles.viewAllSub}>{habits?.length || 0} habits</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
             <TouchableOpacity 
               onPress={() => { setShowViewAll(false); router.push("/add-habit" as any); }} 
-              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' }}
+              style={[styles.viewAllAddBtn, { backgroundColor: Colors.primary }]}
             >
-              <Text style={{ fontSize: 18, color: '#FFF', fontWeight: '700', lineHeight: 20 }}>+</Text>
+              <Plus size={18} color="#FFF" />
             </TouchableOpacity>
             <TouchableOpacity 
               onPress={() => setShowViewAll(false)} 
-              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}
+              style={styles.viewAllCloseBtn}
             >
-              <Text style={{ fontSize: 14, color: '#6B7280', fontWeight: '700' }}>✕</Text>
+              <Text style={{ fontSize: 14, color: '#FFFFFF', fontWeight: '700' }}>✕</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1141,13 +1143,15 @@ export default function TracksyHomeScreen() {
         <FlatList
           data={habits || []}
           keyExtractor={(h) => h.id}
-          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 60, gap: 16 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 60, gap: 14 }}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={{ alignItems: "center", marginTop: 60 }}>
-              <Text style={{ fontSize: 40 }}>✨</Text>
-              <Text style={{ fontSize: 16, fontWeight: "700", color: "#475569", marginTop: 12 }}>No habits yet</Text>
-              <Text style={{ fontSize: 13, color: "#94A3B8", marginTop: 4 }}>Tap + to add your first habit</Text>
+              <View style={styles.viewAllEmptyIcon}>
+                <Sparkles size={30} color={Colors.primary} />
+              </View>
+              <Text style={{ fontSize: 16, fontWeight: "800", color: "#FFFFFF", marginTop: 14 }}>No habits yet</Text>
+              <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", marginTop: 4 }}>Tap + to add your first habit</Text>
             </View>
           }
           renderItem={({ item: habit }) => {
@@ -1162,7 +1166,10 @@ export default function TracksyHomeScreen() {
                   onPress={() => { setShowViewAll(false); router.push(`/habit/${habit.id}` as any); }}
                 >
                   <View style={styles.habitIconContainer}>
-                    <Text style={styles.habitIcon}>{habit.icon || "✨"}</Text>
+                    {(() => {
+                      const Icon = HABIT_ICON_MAP[(habit.icon || "").toLowerCase()];
+                      return Icon ? <Icon size={22} color={habit.color || "#F472B6"} /> : <Text style={styles.habitIcon}>{habit.icon || "✨"}</Text>;
+                    })()}
                   </View>
                   <View style={styles.habitInfo}>
                     <Text style={styles.habitName}>{habit.name}</Text>
@@ -1541,12 +1548,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: "#FFF",
-    borderBottomWidth: 1,
+    paddingTop: 16,
+    paddingBottom: 10,
+  },
+  viewAllTitle: { fontSize: 22, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.4 },
+  viewAllSub: { fontSize: 12, color: "rgba(255,255,255,0.55)", fontWeight: "600", marginTop: 2 },
+  viewAllCloseBtn: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    alignItems: "center", justifyContent: "center",
+  },
+  viewAllEmptyIcon: {
+    width: 64, height: 64, borderRadius: 32,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    alignItems: "center", justifyContent: "center",
   },
   viewAllBack: { padding: 4 },
-  viewAllTitle: { fontSize: 20, fontWeight: "900", color: "#1E293B", letterSpacing: -0.4 },
   viewAllAddBtn: {
     width: 36, height: 36, borderRadius: 18,
     alignItems: "center", justifyContent: "center",

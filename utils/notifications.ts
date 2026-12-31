@@ -192,8 +192,9 @@ export async function scheduleVoiceNoteNotification(
   date: Date,
   tamilEnabled?: boolean,
   tamilMessage?: string
-) {
-  if (date.getTime() <= Date.now() + 1000) return;
+): Promise<boolean> {
+  // Reminder time must be in the future
+  if (date.getTime() <= Date.now() + 1000) return false;
 
   const notificationTitle = tamilEnabled ? '🎙️ குரல் குறிப்பு நினைவூட்டல்' : 'Voice Note Reminder 🎙️';
   const defaultBody = tamilEnabled
@@ -201,20 +202,28 @@ export async function scheduleVoiceNoteNotification(
     : `Listen to: ${title || 'Untitled Note'}`;
   const notificationBody = tamilEnabled && tamilMessage && tamilMessage.trim() ? tamilMessage : defaultBody;
 
-  await Notifications.scheduleNotificationAsync({
-    identifier: 'vn_' + id,
-    content: {
-      title: notificationTitle,
-      body: notificationBody,
-      data: { id, type: 'voice' },
-      sound: Platform.OS === 'ios' ? 'mixkit_bell_notification_933.wav' : 'mixkit_bell_notification_933',
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date,
-      channelId: 'default',
-    },
-  });
+  try {
+    // Replace any old schedule for this note first
+    await Notifications.cancelScheduledNotificationAsync('vn_' + id);
+    await Notifications.scheduleNotificationAsync({
+      identifier: 'vn_' + id,
+      content: {
+        title: notificationTitle,
+        body: notificationBody,
+        data: { id, type: 'voice' },
+        sound: Platform.OS === 'ios' ? 'mixkit_bell_notification_933.wav' : 'mixkit_bell_notification_933',
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date,
+        channelId: Platform.OS === 'android' ? 'default' : undefined,
+      } as any,
+    });
+    return true;
+  } catch (e) {
+    console.error('Failed to schedule voice note notification', e);
+    return false;
+  }
 }
 
 // ── Habit daily notification ─────────────────────────────────────────────────

@@ -24,7 +24,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { List, Briefcase, User, ShoppingCart, Heart, Star } from "lucide-react-native";
+import { List, Briefcase, User, ShoppingCart, Heart, Star, Plus, X, Pencil, Calendar, Clock, Tag, AlignLeft, Check, CheckCircle2, Undo2, Trash2, CalendarDays, Bell, AlertTriangle, Search, ListTodo } from "lucide-react-native";
 import { shadows } from "@/constants/shadows";
 import LottieView from "lottie-react-native";
 
@@ -232,7 +232,7 @@ export default function TodoScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Text style={styles.headerTitle}>My Tasks</Text>
-          <Text style={styles.headerSub}>{doneCount}/{totalCount} done today 🎯</Text>
+          <Text style={styles.headerSub}>{doneCount}/{totalCount} done today</Text>
         </View>
         {/* Month picker pills in header (same as Income & Expense) */}
         <View style={styles.monthPicker}>
@@ -266,7 +266,7 @@ export default function TodoScreen() {
               <Text style={styles.balanceLabelTxt}>Task Progress</Text>
               <View style={[styles.balanceBadge, { backgroundColor: pct >= 100 ? "#10B98125" : `${Colors.primary}25` }]}>
                 <Text style={[styles.balanceBadgeText, { color: pct >= 100 ? "#10B981" : Colors.primary }]}>
-                  {pct >= 100 ? "✓ ALL DONE" : "▲ IN PROGRESS"}
+                  {pct >= 100 ? "ALL DONE" : "IN PROGRESS"}
                 </Text>
               </View>
             </View>
@@ -312,7 +312,9 @@ export default function TodoScreen() {
 
       {/* ── SEARCH BAR (same as Income & Expense) ── */}
       <View style={styles.searchBox}>
-        <Text style={styles.searchIcon}>🔍</Text>
+        <View style={styles.searchIcon}>
+          <Search size={16} color="#9CA3AF" />
+        </View>
         <TextInput
           style={styles.searchInput}
           placeholder="Search tasks..."
@@ -322,7 +324,7 @@ export default function TodoScreen() {
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => setSearchQuery("")}>
-            <Text style={{ color: "#9CA3AF", fontSize: 16 }}>✕</Text>
+            <X size={16} color="#9CA3AF" />
           </TouchableOpacity>
         )}
       </View>
@@ -367,13 +369,16 @@ export default function TodoScreen() {
               autoPlay loop
               style={styles.emptyLottie}
             />
-            <Text style={styles.emptyTitle}>All clear! 🎉</Text>
+            <Text style={styles.emptyTitle}>All clear!</Text>
             <Text style={styles.emptySubtitle}>No tasks here. Add your first task.</Text>
             <TouchableOpacity
               style={[styles.emptyBtn, { backgroundColor: Colors.primary, shadowColor: Colors.primary }]}
               onPress={openAddModal}
             >
-              <Text style={styles.emptyBtnText}>+ Add Task</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Plus size={16} color="#FFF" />
+                <Text style={styles.emptyBtnText}>Add Task</Text>
+              </View>
             </TouchableOpacity>
           </View>
         ) : (
@@ -419,7 +424,7 @@ export default function TodoScreen() {
         onPress={openAddModal}
         activeOpacity={0.85}
       >
-        <Text style={styles.fabText}>＋</Text>
+        <Plus size={26} color="#FFF" />
       </TouchableOpacity>
 
       {/* ── ADD / EDIT MODAL ── */}
@@ -430,19 +435,31 @@ export default function TodoScreen() {
             <View style={styles.optionsHeader}>
               <Text style={styles.optionsTitle} numberOfLines={1}>{optionTodo?.text}</Text>
               <TouchableOpacity onPress={closeOptionsModal} style={styles.optionsClose}>
-                <Text style={styles.optionsCloseText}>✕</Text>
+                <X size={15} color="#FFF" />
               </TouchableOpacity>
             </View>
+            <TouchableOpacity style={styles.optionRow} onPress={() => { if (optionTodo) toggleComplete(optionTodo); closeOptionsModal(); }}>
+              {optionTodo?.completed
+                ? <Undo2 size={18} color="#F59E0B" />
+                : <CheckCircle2 size={18} color="#10B981" />}
+              <Text style={[styles.optionText, { color: optionTodo?.completed ? "#F59E0B" : "#10B981" }]}>
+                {optionTodo?.completed ? "Undo (Mark as Pending)" : "Mark as Done"}
+              </Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.optionRow} onPress={() => { closeOptionsModal(); if (optionTodo) openEditModal(optionTodo); }}>
-              <Text style={styles.optionText}>✏️ Edit</Text>
+              <Pencil size={18} color="#FFFFFF" />
+              <Text style={styles.optionText}>Edit</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.optionRow} onPress={() => { if (optionTodo) updateTodo(optionTodo.id, { starred: !optionTodo.starred }); closeOptionsModal(); }}>
-              <Text style={styles.optionText}>⭐ {optionTodo?.starred ? "Unstar" : "Star"}</Text>
+              <Star size={18} color="#F59E0B" fill={optionTodo?.starred ? "#F59E0B" : "transparent"} />
+              <Text style={styles.optionText}>{optionTodo?.starred ? "Unstar" : "Star"}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.optionRow} onPress={() => { if (optionTodo) deleteTodo(optionTodo.id); closeOptionsModal(); }}>
-              <Text style={[styles.optionText, { color: "#EF4444" }]}>🗑 Delete</Text>
+              <Trash2 size={18} color="#EF4444" />
+              <Text style={[styles.optionText, { color: "#EF4444" }]}>Delete</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.optionRow} onPress={closeOptionsModal}>
+              <X size={18} color="#FFFFFF" />
               <Text style={styles.optionText}>Cancel</Text>
             </TouchableOpacity>
           </View>
@@ -453,20 +470,29 @@ export default function TodoScreen() {
         <SafeAreaView style={styles.fullScreenContainer} edges={["top", "bottom"]}>
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.fullScreenContent} showsVerticalScrollIndicator={false}>
-              <View style={styles.sheetTitleRow}>
-                <Text style={styles.sheetTitle}>{editingId ? "✏️ Edit Task" : "✅ New Task"}</Text>
-                <TouchableOpacity onPress={() => setShowModal(false)} style={styles.sheetClose}>
-                  <Text style={styles.sheetCloseText}>✕</Text>
+              {/* Header */}
+              <View style={styles.taskModalHeader}>
+                <View style={styles.taskModalHeaderLeft}>
+                  <View style={[styles.taskModalIcon, { backgroundColor: Colors.primary + "25" }]}>
+                    {editingId ? <Pencil size={18} color={Colors.primary} /> : <Plus size={18} color={Colors.primary} />}
+                  </View>
+                  <Text style={styles.taskModalTitle}>{editingId ? "Edit Task" : "New Task"}</Text>
+                </View>
+                <TouchableOpacity onPress={() => setShowModal(false)} style={styles.taskModalClose}>
+                  <X size={16} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
 
               {/* Task input */}
-              <Text style={styles.formLabel}>📝 Task Title</Text>
-              <View style={styles.inputContainer}>
+              <View style={styles.formLabelRow}>
+                <AlignLeft size={13} color="rgba(255,255,255,0.65)" />
+                <Text style={styles.formLabel}>Task Title</Text>
+              </View>
+              <View style={[styles.inputContainer, { borderColor: Colors.primary }]}>
                 <TextInput
                   style={styles.taskInputFlat}
                   placeholder="What do you need to do?"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="rgba(255,255,255,0.35)"
                   value={task}
                   onChangeText={setTask}
                   multiline
@@ -475,16 +501,20 @@ export default function TodoScreen() {
               </View>
 
               {/* Category */}
-              <Text style={styles.formLabel}>🏷️ Category</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -24, marginBottom: 16 }} contentContainerStyle={{ paddingHorizontal: 24 }}>
+              <View style={styles.formLabelRow}>
+                <Tag size={13} color="rgba(255,255,255,0.65)" />
+                <Text style={styles.formLabel}>Category</Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -24, marginBottom: 18 }} contentContainerStyle={{ paddingHorizontal: 24 }}>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {CATEGORIES.slice(1).map(c => (
                     <TouchableOpacity
                       key={c.id}
-                      style={[styles.formCatChip, cat === c.id && { backgroundColor: c.color || "#F472B6", borderColor: c.color || "#F472B6", borderWidth: 0 }]}
+                      style={[styles.formCatChip, cat === c.id && { backgroundColor: c.color || "#F472B6", borderColor: c.color || "#F472B6" }]}
                       onPress={() => setCat(c.id)}
+                      activeOpacity={0.8}
                     >
-                      {(() => { const Icon = (c as any).Icon; return Icon ? <Icon size={16} color={cat === c.id ? "#FFF" : "#6B7280"} /> : null; })()}
+                      {(() => { const Icon = (c as any).Icon; return Icon ? <Icon size={15} color={cat === c.id ? "#FFF" : "rgba(255,255,255,0.65)"} /> : null; })()}
                       <Text style={[styles.formCatText, cat === c.id && { color: "#FFF" }]}>{c.label}</Text>
                     </TouchableOpacity>
                   ))}
@@ -493,23 +523,38 @@ export default function TodoScreen() {
 
               {/* Date / Time (collapsible) */}
               <TouchableOpacity
-                style={[styles.starRow, showDueSection && { backgroundColor: "#F0FDF4", borderColor: "#86EFAC", borderWidth: 1.5 }]}
+                style={[styles.starRow, showDueSection && { backgroundColor: "#10B981", borderColor: "#10B981" }]}
                 onPress={() => setShowDueSection(!showDueSection)}
+                activeOpacity={0.8}
               >
-                <Text style={styles.starEmoji}>{showDueSection ? "📅" : "⏰"}</Text>
-                <Text style={[styles.starText, showDueSection && { color: "#16A34A" }]}>
-                  {showDueSection ? "Hide due date & time" : "Set due date & time"}
-                </Text>
+                <View style={[styles.optionIconBox, showDueSection && { backgroundColor: "rgba(255,255,255,0.22)" }]}>
+                  <Calendar size={17} color={showDueSection ? "#FFFFFF" : "rgba(255,255,255,0.7)"} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.starText, showDueSection && { color: "#FFFFFF" }]}>
+                    {showDueSection ? "Due date & time" : "Set due date & time"}
+                  </Text>
+                  <Text style={[styles.starSubText, showDueSection && { color: "rgba(255,255,255,0.8)" }]}>
+                    {showDueSection ? "Tap to change or hide" : "Get a reminder for this task"}
+                  </Text>
+                </View>
+                {showDueSection && (
+                  <View style={[styles.optionPill, { backgroundColor: "rgba(255,255,255,0.25)" }]}>
+                    <Check size={12} color="#FFF" />
+                  </View>
+                )}
               </TouchableOpacity>
 
               {showDueSection && (
                 <>
                   <View style={styles.dateRow}>
                     <TouchableOpacity style={styles.datePill} onPress={() => setShowDate(true)}>
-                      <Text style={styles.datePillText}>📅 {dueDate.toLocaleDateString()}</Text>
+                      <Calendar size={15} color={Colors.primary} />
+                      <Text style={styles.datePillText}>{dueDate.toLocaleDateString()}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.datePill} onPress={() => setShowTime(true)}>
-                      <Text style={styles.datePillText}>🕐 {dueDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+                      <Clock size={15} color={Colors.primary} />
+                      <Text style={styles.datePillText}>{dueDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
                     </TouchableOpacity>
                   </View>
 
@@ -536,14 +581,27 @@ export default function TodoScreen() {
               <TouchableOpacity
                 style={[
                   styles.starRow,
-                  isStarred && { backgroundColor: "#FFFBEB", borderColor: "#FCD34D", borderWidth: 1.5 }
+                  isStarred && { backgroundColor: "#F59E0B", borderColor: "#F59E0B" },
                 ]}
                 onPress={() => setIsStarred(!isStarred)}
+                activeOpacity={0.8}
               >
-                <Text style={styles.starEmoji}>{isStarred ? "⭐" : "☆"}</Text>
-                <Text style={[styles.starText, isStarred && { color: "#F59E0B" }]}>
-                  {isStarred ? "Starred — important task" : "Mark as starred"}
-                </Text>
+                <View style={[styles.optionIconBox, isStarred && { backgroundColor: "rgba(255,255,255,0.22)" }]}>
+                  <Star size={17} color={isStarred ? "#FFFFFF" : "rgba(255,255,255,0.7)"} fill={isStarred ? "#FFFFFF" : "transparent"} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.starText, isStarred && { color: "#FFFFFF" }]}>
+                    {isStarred ? "Starred" : "Mark as starred"}
+                  </Text>
+                  <Text style={[styles.starSubText, isStarred && { color: "rgba(255,255,255,0.8)" }]}>
+                    {isStarred ? "Important task — shown on top" : "Pin this task as important"}
+                  </Text>
+                </View>
+                {isStarred && (
+                  <View style={[styles.optionPill, { backgroundColor: "rgba(255,255,255,0.25)" }]}>
+                    <Check size={12} color="#FFF" />
+                  </View>
+                )}
               </TouchableOpacity>
 
               {/* Save */}
@@ -551,11 +609,13 @@ export default function TodoScreen() {
                 style={[
                   styles.saveBtn,
                   { backgroundColor: Colors.primary, shadowColor: Colors.primary },
-                  (!task.trim() || isSubmitting) && { opacity: 0.5 }
+                  (!task.trim() || isSubmitting) && { opacity: 0.5 },
                 ]}
                 onPress={handleSave}
                 disabled={!task.trim() || isSubmitting}
+                activeOpacity={0.85}
               >
+                <Check size={18} color="#FFF" />
                 <Text style={styles.saveBtnText}>
                   {isSubmitting ? "Saving…" : editingId ? "Update Task" : "Add Task"}
                 </Text>
@@ -600,37 +660,49 @@ function TodoCard({ todo, onPress, onToggle, overdue }: {
           style={[styles.txIcon, { backgroundColor: todo.completed ? "rgba(255,255,255,0.12)" : `${color}25` }]}
           onPress={handleToggle}
         >
-          {todo.completed ? <Text style={styles.txIconText}>✅</Text> : (catInfo?.Icon ? <catInfo.Icon size={20} color={color} /> : <Text style={styles.txIconText}>📋</Text>)}
+          {todo.completed
+            ? <CheckCircle2 size={20} color="#10B981" />
+            : (catInfo?.Icon ? <catInfo.Icon size={20} color={color} /> : <ListTodo size={20} color={color} />)}
         </TouchableOpacity>
 
         {/* Content */}
         <View style={styles.txInfo}>
-          <Text style={[styles.txNote, todo.completed && { color: "#9CA3AF", textDecorationLine: "line-through" }]} numberOfLines={1}>
-            {todo.text} {todo.starred ? "⭐" : ""}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <Text style={[styles.txNote, { flexShrink: 1 }, todo.completed && { color: "#9CA3AF", textDecorationLine: "line-through" }]} numberOfLines={1}>
+              {todo.text}
+            </Text>
+            {todo.starred && <Star size={12} color="#F59E0B" fill="#F59E0B" />}
+          </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Text style={styles.txCat}>{catInfo?.label || todo.category}</Text>
             {todo.date && (
-              <Text style={[styles.txTime, overdue && { color: "#EF4444" }]}>📅 {todo.date}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                <CalendarDays size={10} color={overdue ? "#EF4444" : "#9CA3AF"} />
+                <Text style={[styles.txTime, overdue && { color: "#EF4444" }]}>{todo.date}</Text>
+              </View>
             )}
-            {todo.reminderDate && <Text style={{ fontSize: 10 }}>🔔</Text>}
+            {todo.reminderDate && <Bell size={10} color="#9CA3AF" />}
           </View>
         </View>
 
         {/* Right: time + done button */}
         <View style={styles.txRight}>
           {todo.time && (
-            <Text style={[styles.txAmount, { color: overdue ? "#EF4444" : "#FFFFFF" }]}>
-              {overdue ? "⚠️ " : ""}{todo.time}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+              {overdue && <AlertTriangle size={11} color="#EF4444" />}
+              <Text style={[styles.txAmount, { color: overdue ? "#EF4444" : "#FFFFFF" }]}>
+                {todo.time}
+              </Text>
+            </View>
           )}
           <TouchableOpacity
             style={[styles.doneBtn, todo.completed && styles.doneBtnActive]}
             onPress={handleToggle}
             activeOpacity={0.7}
           >
+            {todo.completed && <Check size={12} color="#FFF" />}
             <Text style={[styles.doneBtnText, todo.completed && styles.doneBtnTextActive]}>
-              {todo.completed ? "✓ Done" : "Done"}
+              {todo.completed ? "Done" : "Done"}
             </Text>
           </TouchableOpacity>
         </View>
@@ -645,7 +717,7 @@ const styles = StyleSheet.create({
   // Header (same as Income & Expense)
   header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14,
+    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8,
   },
   headerLeft: {},
   headerTitle: { fontSize: 20, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.5 },
@@ -666,8 +738,8 @@ const styles = StyleSheet.create({
 
   // Big progress card (white hero card style, matches Bill Reminders)
   balanceCard: {
-    marginHorizontal: 20, backgroundColor: "#FFFFFF", borderRadius: 26,
-    padding: 14, marginBottom: 12,
+    marginHorizontal: 16, backgroundColor: "#FFFFFF", borderRadius: 22,
+    padding: 12, marginBottom: 8,
     shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.07, shadowRadius: 18, elevation: 3,
     overflow: "hidden",
   },
@@ -700,16 +772,16 @@ const styles = StyleSheet.create({
   // Search bar (same as Income & Expense)
   searchBox: {
     flexDirection: "row", alignItems: "center", backgroundColor: "#34343B",
-    borderRadius: 16, marginHorizontal: 20, paddingHorizontal: 14,
-    height: 46, marginBottom: 10, gap: 10,
+    borderRadius: 16, marginHorizontal: 16, paddingHorizontal: 14,
+    height: 44, marginBottom: 8, gap: 10,
     borderWidth: 1, borderColor: "rgba(255,255,255,0.18)",
   },
-  searchIcon: { fontSize: 15 },
+  searchIcon: { alignItems: "center", justifyContent: "center" },
   searchInput: { flex: 1, fontSize: 14, color: "#FFFFFF", fontWeight: "500" },
 
   // Filter chips (same as Income & Expense)
-  filterRow: { marginBottom: 10, flexGrow: 0 },
-  filterRowContent: { paddingHorizontal: 20, gap: 8 },
+  filterRow: { marginBottom: 8, flexGrow: 0 },
+  filterRowContent: { paddingHorizontal: 16, gap: 8 },
   filterChip: {
     flexDirection: "row", alignItems: "center", gap: 6,
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12,
@@ -719,8 +791,8 @@ const styles = StyleSheet.create({
   filterTextActive: { color: "#FFF" },
 
   // List
-  list: { paddingHorizontal: 20 },
-  sectionLabel: { fontSize: 12, fontWeight: "700", color: "#9CA3AF", marginBottom: 8, marginTop: 4 },
+  list: { paddingHorizontal: 16 },
+  sectionLabel: { fontSize: 12, fontWeight: "700", color: "#9CA3AF", marginBottom: 4, marginTop: 2 },
 
   // Empty
   empty: { alignItems: "center", paddingTop: 20 },
@@ -751,7 +823,7 @@ const styles = StyleSheet.create({
   txNote: { fontSize: 14, fontWeight: "700", color: "#FFFFFF", marginBottom: 3 },
   txCat: { fontSize: 11, color: "#9CA3AF", fontWeight: "500" },
   txRight: { alignItems: "flex-end", gap: 6 },
-  doneBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.1)" },
+  doneBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.1)" },
   doneBtnActive: { backgroundColor: "#10B981" },
   doneBtnText: { fontSize: 11, fontWeight: "700", color: "#CBD5E1" },
   doneBtnTextActive: { color: "#FFF" },
@@ -773,12 +845,12 @@ const styles = StyleSheet.create({
   optionsTitle: { fontSize: 16, fontWeight: "800", color: "#FFF", flex: 1, marginRight: 10 },
   optionsClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" },
   optionsCloseText: { color: "#FFF", fontSize: 14, fontWeight: "700" },
-  optionRow: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)" },
+  optionRow: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)", flexDirection: "row", alignItems: "center", gap: 10 },
   optionText: { fontSize: 15, fontWeight: "600", color: "#FFF" },
 
   // Modal (Now Full Screen)
   fullScreenContainer: { flex: 1, backgroundColor: "#34343B" },
-  fullScreenContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 34 },
+  fullScreenContent: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 34 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
   modalSheet: {
     backgroundColor: "#FFF", borderTopLeftRadius: 32, borderTopRightRadius: 32,
@@ -788,17 +860,34 @@ const styles = StyleSheet.create({
   sheetContent: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 16 },
   sheetTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
   sheetTitle: { fontSize: 18, fontWeight: "800", color: "#171717" },
+
+  // New Task modal header
+  taskModalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 },
+  taskModalHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
+  taskModalIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  taskModalTitle: { fontSize: 19, fontWeight: "800", color: "#FFFFFF" },
+  taskModalClose: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" },
+
+  formLabelRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10, marginTop: 4 },
+  optionIconBox: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.08)", alignItems: "center", justifyContent: "center" },
+  optionPill: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  starSubText: { fontSize: 11, color: "rgba(255,255,255,0.45)", fontWeight: "500", marginTop: 2 },
+  formCatChip: {
+    flexDirection: "row", alignItems: "center", gap: 6,
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14,
+    backgroundColor: "#2A2A32", borderWidth: 1.5, borderColor: "rgba(255,255,255,0.12)",
+  },
   sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#F3F4F6", alignItems: "center", justifyContent: "center" },
   sheetCloseText: { fontSize: 14, color: "#6B7280", fontWeight: "700" },
 
   inputContainer: {
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.15)",
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.12)",
+    borderRadius: 16,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    backgroundColor: "rgba(255,255,255,0.08)",
-    marginBottom: 16,
+    backgroundColor: "#2A2A32",
+    marginBottom: 18,
   },
   taskInputFlat: {
     fontSize: 15,
@@ -813,30 +902,26 @@ const styles = StyleSheet.create({
     fontWeight: "600", marginBottom: 20,
     borderWidth: 1, borderColor: "rgba(255,255,255,0.15)",
   },
-  formLabel: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.8)", marginBottom: 10, marginTop: 8 },
-  formCatChip: {
-    flexDirection: "row", alignItems: "center", gap: 6,
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1, borderColor: "rgba(255,255,255,0.15)",
-  },
+  formLabel: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.65)", marginBottom: 0, marginTop: 0 },
   formCatEmoji: { fontSize: 18 },
   formCatText: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.7)" },
 
-  dateRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
+  dateRow: { flexDirection: "row", gap: 10, marginBottom: 16, marginTop: -6 },
   datePill: {
-    flex: 1, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 14, paddingVertical: 12,
-    alignItems: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.15)",
+    flex: 1, flexDirection: "row", gap: 8,
+    backgroundColor: "#2A2A32", borderRadius: 14, paddingVertical: 12,
+    alignItems: "center", justifyContent: "center",
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.12)",
   },
   datePillText: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
 
   starRow: {
-    flexDirection: "row", alignItems: "center", gap: 10,
-    backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 14, padding: 14, marginBottom: 20,
-    borderWidth: 1, borderColor: "rgba(255,255,255,0.15)",
+    flexDirection: "row", alignItems: "center", gap: 12,
+    backgroundColor: "#2A2A32", borderRadius: 16, padding: 12, marginBottom: 14,
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.12)",
   },
-  starRowActive: { backgroundColor: "#FFFBEB", borderWidth: 1.5, borderColor: "#FCD34D" },
-  starEmoji: { fontSize: 22 },
-  starText: { fontSize: 14, fontWeight: "600", color: "rgba(255,255,255,0.7)" },
+  starRowActive: { backgroundColor: "rgba(245,158,11,0.14)", borderWidth: 1, borderColor: "#F59E0B" },
+  starText: { fontSize: 14, fontWeight: "700", color: "rgba(255,255,255,0.85)" },
 
   saveBtn: {
     borderRadius: 20, paddingVertical: 17, alignItems: "center",

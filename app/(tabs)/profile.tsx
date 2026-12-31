@@ -43,7 +43,7 @@ const AVATARS = [
 ];
 
 export default function ProfileScreen() {
-  const { habits, settings, setSettings, clearAllData, exportData, importData, saveToSafetyFile, Colors } = useDatabase();
+  const { habits, settings, setSettings, clearAllData, exportData, importData, saveToSafetyFile, restoreFromPersistentFolder, Colors } = useDatabase();
 
   const [storageFolder, setStorageFolder] = useState<string | null>(null);
 
@@ -60,11 +60,17 @@ export default function ProfileScreen() {
     const uri = await requestPersistentFolder();
     if (!uri) return;
     setStorageFolder(uri);
-    await saveToSafetyFile();
+    // Restore old backup first (important after reinstall), never overwrite it first.
+    const result = await restoreFromPersistentFolder(uri);
+    if (!result.restored) {
+      await saveToSafetyFile();
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     Alert.alert(
-      "Storage Folder Saved",
-      `Your backup is saved in:\n${getFolderDisplayPath(uri)}\n\nThe file stays on your phone even if you uninstall Tracksy.`
+      result.restored ? "Old Data Restored" : "Storage Folder Saved",
+      result.restored
+        ? `Tracksy found old data in:\n${getFolderDisplayPath(uri)}\n\nYour old data is back and the folder is now set as backup location.`
+        : `Your backup is saved in:\n${getFolderDisplayPath(uri)}\n\nThe file stays on your phone even if you uninstall Tracksy.`
     );
   };
 

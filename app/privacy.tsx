@@ -73,7 +73,7 @@ export default function PrivacyScreen() {
 
           <View style={styles.footer}>
               <Text style={{ color: Colors.textMuted, textAlign: 'center', fontSize: 12 }}>
-                  Last Updated: April 2026 • Version 1.0.5
+                  Last Updated: April 2026 • Version 1.0.6
               </Text>
           </View>
       </ScrollView>

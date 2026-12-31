@@ -493,59 +493,59 @@ export default function HabitsScreen() {
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
             <ScrollView contentContainerStyle={styles.fullScreenContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <View style={styles.sheetHeader}>
-                <Text style={[styles.sheetTitle, { color: Colors.text }]}>{editingHabitId ? "Edit Habit" : "New Habit"}</Text>
+                <Text style={[styles.sheetTitle, { color: "#FFFFFF" }]}>{editingHabitId ? "Edit Habit" : "New Habit"}</Text>
                 <TouchableOpacity onPress={() => setIsHabitModalVisible(false)} style={styles.closeBtn}>
-                  <X size={16} color={Colors.textMuted} strokeWidth={3} />
+                  <X size={16} color="#FFFFFF" strokeWidth={3} />
                 </TouchableOpacity>
               </View>
 
               {/* Name */}
-              <Text style={[styles.fieldLabel, { color: Colors.textMuted }]}>HABIT NAME</Text>
+              <Text style={[styles.fieldLabel, { color: "rgba(255,255,255,0.55)" }]}>HABIT NAME</Text>
               <TextInput
-                style={[styles.nameInput, { backgroundColor: Colors.background, color: Colors.text, borderColor: Colors.border }]}
+                style={[styles.nameInput, { backgroundColor: "rgba(255,255,255,0.08)", color: "#FFFFFF", borderColor: hName ? Colors.primary : "rgba(255,255,255,0.14)" }]}
                 placeholder="Habit name..."
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor="rgba(255,255,255,0.35)"
                 value={hName}
                 onChangeText={setHName}
               />
 
               {/* Emoji Picker */}
-              <Text style={[styles.fieldLabel, { color: Colors.textMuted }]}>ICON</Text>
+              <Text style={[styles.fieldLabel, { color: "rgba(255,255,255,0.55)" }]}>ICON</Text>
               <View style={styles.emojiRow}>
                 {ICON_EMOJIS.map(e => (
                   <TouchableOpacity key={e} onPress={() => setHIcon(e)}
-                    style={[styles.emojiBtn, { borderColor: hIcon === e ? Colors.primary : Colors.border, backgroundColor: hIcon === e ? Colors.primary + "20" : Colors.background }]}>
+                    style={[styles.emojiBtn, { borderColor: hIcon === e ? Colors.primary : "rgba(255,255,255,0.12)", backgroundColor: hIcon === e ? Colors.primary + "26" : "rgba(255,255,255,0.06)" }]}>
                     <Text style={{ fontSize: 22 }}>{e}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
               {/* Color Picker */}
-              <Text style={[styles.fieldLabel, { color: Colors.textMuted }]}>COLOR</Text>
+              <Text style={[styles.fieldLabel, { color: "rgba(255,255,255,0.55)" }]}>COLOR</Text>
               <View style={styles.colorRow}>
                 {COLOR_OPTIONS.map(c => (
                   <TouchableOpacity key={c} onPress={() => setHColor(c)}
-                    style={[styles.colorDot, { backgroundColor: c, borderWidth: hColor === c ? 3 : 1.5, borderColor: hColor === c ? "#000" : "transparent" }]} />
+                    style={[styles.colorDot, { backgroundColor: c, borderWidth: hColor === c ? 3 : 1.5, borderColor: hColor === c ? "#FFFFFF" : "transparent" }]} />
                 ))}
               </View>
 
               {/* Challenge */}
-              <Text style={[styles.fieldLabel, { color: Colors.textMuted }]}>CHALLENGE</Text>
+              <Text style={[styles.fieldLabel, { color: "rgba(255,255,255,0.55)" }]}>CHALLENGE</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
                 {CHALLENGE_OPTIONS.map(opt => (
                   <TouchableOpacity key={opt} onPress={() => setHChallenge(opt)}
-                    style={[styles.pill, { backgroundColor: hChallenge === opt ? Colors.primary : Colors.background, borderColor: hChallenge === opt ? Colors.primary : Colors.border }]}>
-                    <Text style={[styles.pillText, { color: hChallenge === opt ? "#000" : Colors.textMuted }]}>{opt.toUpperCase()}</Text>
+                    style={[styles.pill, { backgroundColor: hChallenge === opt ? Colors.primary : "rgba(255,255,255,0.06)", borderColor: hChallenge === opt ? Colors.primary : "rgba(255,255,255,0.14)" }]}>
+                    <Text style={[styles.pillText, { color: hChallenge === opt ? "#FFFFFF" : "rgba(255,255,255,0.6)" }]}>{opt.toUpperCase()}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
 
               {/* Reminder */}
-              <Text style={[styles.fieldLabel, { color: Colors.textMuted, marginTop: 16 }]}>DAILY REMINDER</Text>
+              <Text style={[styles.fieldLabel, { color: "rgba(255,255,255,0.55)", marginTop: 16 }]}>DAILY REMINDER</Text>
               <TouchableOpacity onPress={() => setShowHTime(true)}
-                style={[styles.reminderBtn, { backgroundColor: Colors.background, borderColor: Colors.border }]}>
+                style={[styles.reminderBtn, { backgroundColor: "rgba(255,255,255,0.06)", borderColor: "rgba(255,255,255,0.14)" }]}>
                 <Bell size={16} color={Colors.primary} />
-                <Text style={{ color: Colors.text, fontWeight: "700", fontSize: 14 }}>{hTime || "Set reminder time"}</Text>
+                <Text style={{ color: hTime ? "#FFFFFF" : "rgba(255,255,255,0.5)", fontWeight: "700", fontSize: 14 }}>{hTime || "Set reminder time"}</Text>
               </TouchableOpacity>
               {showHTime && (
                 <DateTimePicker value={hTime ? new Date(`2000-01-01T${hTime}`) : new Date()} mode="time" display={Platform.OS === "android" ? "clock" : "default"} is24Hour={false}
@@ -579,8 +579,19 @@ export default function HabitsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  fullScreenContainer: { flex: 1, backgroundColor: "#FFFFFF" },
+  fullScreenContainer: { flex: 1, backgroundColor: "#34343B" },
   fullScreenContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 34 },
+  closeBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" },
+  sheetTitle: { fontSize: 20, fontWeight: "800" },
+  fieldLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 0.8, marginBottom: 8 },
+  nameInput: { fontSize: 15, fontWeight: "600", borderWidth: 1.5, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 6 },
+  emojiRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
+  emojiBtn: { width: 46, height: 46, borderRadius: 14, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  colorRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
+  colorDot: { width: 34, height: 34, borderRadius: 17 },
+  reminderBtn: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
+  sheetHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
+  saveBtn: { height: 52, borderRadius: 18, alignItems: "center", justifyContent: "center", marginTop: 24 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
   title: { fontSize: 28, fontWeight: "900", letterSpacing: -1 },
   subtitle: { fontSize: 12, fontWeight: "700", marginTop: 2 },
@@ -621,27 +632,5 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
   sheet: { borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 24, paddingTop: 8, paddingBottom: Platform.OS === "ios" ? 40 : 24, maxHeight: "92%" },
   sheetHandle: { width: 40, height: 4, backgroundColor: "#E5E7EB", borderRadius: 2, alignSelf: "center", marginTop: 12, marginBottom: 12 },
-  sheetHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
-  sheetTitle: { fontSize: 20, fontWeight: "800" },
-  closeBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#F3F4F6", alignItems: "center", justifyContent: "center" },
-  nameInput: { fontSize: 15, fontWeight: "600", borderWidth: 1, borderColor: "#E5E7EB", borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 16 },
-  fieldLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 0.5, marginBottom: 8, marginTop: 16 },
-  emojiRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
-  emojiBtn: { width: 46, height: 46, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  colorRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
-  colorDot: { width: 34, height: 34, borderRadius: 17 },
-  reminderBtn: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
-  saveBtn: { 
-    height: 50, 
-    borderRadius: 20, 
-    alignItems: "center", 
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 4,
-    marginTop: 24,
-  },
   saveBtnText: { color: "#FFF", fontSize: 16, fontWeight: "800" },
 });

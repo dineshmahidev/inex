@@ -11,19 +11,24 @@ import {
   Switch,
   Platform,
   KeyboardAvoidingView,
+  Animated,
 } from "react-native";
-import LottieView from "lottie-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { AudioModule, RecordingPresets, setAudioModeAsync, requestRecordingPermissionsAsync, createAudioPlayer } from "expo-audio";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
   scheduleVoiceNoteNotification,
   cancelReminderNotification,
+  requestNotificationPermissions,
 } from "@/utils/notifications";
 import { useDatabase } from "@/hooks/useDatabase";
+import * as Haptics from "expo-haptics";
+import {
+  ChevronLeft, Mic, Square, Play, Pause, Bell, Trash2, X,
+  Pencil, Calendar, Clock, Check, Save, Volume2, Plus,
+} from "lucide-react-native";
 
 interface VoiceNote {
   id: string;
@@ -49,6 +54,7 @@ export default function VoiceNotesScreen() {
   const [playingId, setPlayingId] = useState<string | null>(null);
   const soundRef = useRef<any | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
 
   // Reminder Modal state
   const [isReminderModalVisible, setIsReminderModalVisible] = useState(false);
@@ -60,6 +66,7 @@ export default function VoiceNotesScreen() {
   const [tamilMessage, setTamilMessage] = useState("");
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const [isSavingReminder, setIsSavingReminder] = useState(false);
 
   useEffect(() => {
     loadNotes();
@@ -68,6 +75,20 @@ export default function VoiceNotesScreen() {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (isRecording) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 1.18, duration: 750, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 750, useNativeDriver: true }),
+        ])
+      ).start();
+    } else {
+      pulseAnim.stopAnimation();
+      pulseAnim.setValue(1);
+    }
+  }, [isRecording]);
 
   const loadNotes = async () => {
     try {
@@ -88,6 +109,7 @@ export default function VoiceNotesScreen() {
         Alert.alert("Permission required", "Microphone access is needed to record.");
         return;
       }
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       const rec = new AudioModule.AudioRecorder(RecordingPresets.HIGH_QUALITY);
       await rec.prepareToRecordAsync();
@@ -107,19 +129,23 @@ export default function VoiceNotesScreen() {
     if (!recording) return;
     if (timerRef.current) clearInterval(timerRef.current);
     setIsRecording(false);
-    await recording.stop();
-    const uri = recording.uri;
-    if (!uri) return;
-
-    const newNote: VoiceNote = {
-      id: Date.now().toString(),
-      uri,
-      title: `Recording ${voiceNotes.length + 1}`,
-      duration: recordingSeconds,
-      createdAt: new Date().toISOString(),
-    };
-    await saveNotes([newNote, ...voiceNotes]);
-    setRecording(null);
+    try {
+      await recording.stop();
+      const uri = recording.uri;
+      setRecording(null);
+      if (!uri) return;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const newNote: VoiceNote = {
+        id: Date.now().toString(),
+        uri,
+        title: `Recording ${voiceNotes.length + 1}`,
+        duration: recordingSeconds,
+        createdAt: new Date().toISOString(),
+      };
+      await saveNotes([newNote, ...voiceNotes]);
+    } catch (err) {
+      Alert.alert("Error", "Could not save recording.");
+    }
   };
 
   const playNote = async (note: VoiceNote) => {
@@ -136,7 +162,7 @@ export default function VoiceNotesScreen() {
       soundRef.current = player;
       setPlayingId(note.id);
       player.play();
-      const sub = player.addListener('playbackStatusUpdate', (status: any) => {
+      const sub = player.addListener("playbackStatusUpdate", (status: any) => {
         if (status.isLoaded && status.didJustFinish) {
           setPlayingId(null);
           try { sub.remove(); } catch {}
@@ -154,6 +180,8 @@ export default function VoiceNotesScreen() {
         text: "Delete",
         style: "destructive",
         onPress: async () => {
+          // Cancel any scheduled reminder for this note
+          await cancelReminderNotification(id);
           const updated = voiceNotes.filter((n) => n.id !== id);
           await saveNotes(updated);
           if (playingId === id && soundRef.current) {
@@ -169,52 +197,70 @@ export default function VoiceNotesScreen() {
     setReminderNote(note);
     setNoteTitle(note.title);
     setReminderEnabled(!!note.reminderDate);
-    setReminderTime(note.reminderDate ? new Date(note.reminderDate) : new Date());
+    setReminderTime(note.reminderDate ? new Date(note.reminderDate) : new Date(Date.now() + 3600000));
     setTamilEnabled(!!note.tamilReminderEnabled);
     setTamilMessage(note.tamilMessage || "");
+    setShowDatePicker(false);
+    setShowTimePicker(false);
     setIsReminderModalVisible(true);
   };
 
   const handleSaveReminder = async () => {
-    if (!reminderNote) return;
+    if (!reminderNote || isSavingReminder) return;
+    setIsSavingReminder(true);
+    try {
+      if (reminderEnabled) {
+        if (reminderTime.getTime() <= Date.now() + 1000) {
+          Alert.alert("Invalid time", "Please choose a future date and time for the reminder.");
+          return;
+        }
+        const ok = await requestNotificationPermissions();
+        if (!ok) {
+          Alert.alert("Notifications off", "Allow notification permission to get the voice note reminder.");
+          return;
+        }
+      }
 
-    let updatedNotificationId = reminderNote.reminderNotificationId;
-    
-    // Cancel existing reminder if any
-    if (reminderNote.reminderNotificationId) {
-      await cancelReminderNotification(reminderNote.reminderNotificationId);
-      updatedNotificationId = undefined;
-    }
+      // Cancel old reminder for this note (identifier is vn_<id>)
+      if (reminderNote.reminderDate || reminderNote.reminderNotificationId) {
+        await cancelReminderNotification(reminderNote.id);
+      }
 
-    if (reminderEnabled) {
-      const notificationId = 'vn_' + reminderNote.id;
-      await scheduleVoiceNoteNotification(
-        reminderNote.id,
-        noteTitle || reminderNote.title,
-        reminderTime,
-        tamilEnabled,
-        tamilMessage
-      );
-      updatedNotificationId = notificationId;
-    }
+      let updatedNotificationId: string | undefined;
+      if (reminderEnabled) {
+        const scheduled = await scheduleVoiceNoteNotification(
+          reminderNote.id,
+          noteTitle.trim() || reminderNote.title,
+          reminderTime,
+          tamilEnabled,
+          tamilMessage
+        );
+        if (!scheduled) {
+          Alert.alert("Reminder not set", "Could not schedule the reminder. Try a later time.");
+          return;
+        }
+        updatedNotificationId = "vn_" + reminderNote.id;
+      }
 
-    const updatedNotes = voiceNotes.map((n) => {
-      if (n.id === reminderNote.id) {
+      const updatedNotes = voiceNotes.map((n) => {
+        if (n.id !== reminderNote.id) return n;
         return {
           ...n,
-          title: noteTitle || n.title,
+          title: noteTitle.trim() || n.title,
           reminderDate: reminderEnabled ? reminderTime.toISOString() : undefined,
           reminderNotificationId: updatedNotificationId,
           tamilReminderEnabled: reminderEnabled ? tamilEnabled : undefined,
           tamilMessage: reminderEnabled && tamilEnabled ? tamilMessage : undefined,
         };
-      }
-      return n;
-    });
+      });
 
-    await saveNotes(updatedNotes);
-    setIsReminderModalVisible(false);
-    setReminderNote(null);
+      await saveNotes(updatedNotes);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setIsReminderModalVisible(false);
+      setReminderNote(null);
+    } finally {
+      setIsSavingReminder(false);
+    }
   };
 
   const formatDuration = (s: number) => {
@@ -228,176 +274,233 @@ export default function VoiceNotesScreen() {
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   };
 
+  const formatReminderDate = (iso: string) => {
+    const d = new Date(iso);
+    return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) +
+      " · " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
+
+  const reminderCount = voiceNotes.filter((n) => n.reminderDate).length;
+
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      {/* Header */}
+      {/* ── HEADER ── */}
       <View style={styles.header}>
-        {router.canGoBack() ? (
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Text style={styles.backArrow}>‹</Text>
-          </TouchableOpacity>
-        ) : null}
-        <Text style={styles.headerTitle}>🎙️ Voice Notes</Text>
-        <View style={{ width: 36 }} />
-      </View>
-
-      {/* Recording Button */}
-      <View style={styles.recordSection}>
-        <TouchableOpacity
-          style={[styles.recordButton, { backgroundColor: '#FFFFFF', borderColor: Colors.primary, borderWidth: 3, shadowColor: Colors.primary }, isRecording && styles.recordButtonActive]}
-          onPress={isRecording ? stopRecording : startRecording}
-          activeOpacity={0.8}
-        >
-          {isRecording ? (
-            <Text style={styles.recordIcon}>⏹</Text>
-          ) : (
-            <LottieView
-              source={require('@/assets/mic.json')}
-              autoPlay
-              loop
-              style={{ width: 64, height: 64 }}
-              colorFilters={[
-                {
-                  keypath: "**",
-                  color: Colors.primary,
-                },
-              ]}
-            />
-          )}
+        <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn}>
+          <ChevronLeft size={22} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.recordLabel}>
-          {isRecording
-            ? `Recording... ${formatDuration(recordingSeconds)}`
-            : "Tap to Record"}
-        </Text>
-        {isRecording && (
-          <View style={styles.recordingDot} />
-        )}
+        <View style={{ alignItems: "center" }}>
+          <Text style={styles.headerTitle}>Voice Notes</Text>
+          <Text style={styles.headerSub}>{voiceNotes.length} notes · {reminderCount} reminders</Text>
+        </View>
+        <View style={styles.headerBtn}>
+          <Mic size={20} color={Colors.primary} />
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* ── RECORD HERO CARD ── */}
+        <View style={styles.recordCard}>
+          <View style={styles.recordLeft}>
+            <Text style={styles.recordLabel}>{isRecording ? "RECORDING" : "VOICE MEMO"}</Text>
+            <Text style={styles.recordTitle}>
+              {isRecording ? formatDuration(recordingSeconds) : "Tap to Record"}
+            </Text>
+            <Text style={styles.recordSub}>
+              {isRecording ? "Tap stop to save this voice note" : "Capture a thought or reminder in your voice"}
+            </Text>
+            {isRecording && (
+              <View style={styles.liveChip}>
+                <View style={styles.liveDot} />
+                <Text style={styles.liveChipTxt}>LIVE</Text>
+              </View>
+            )}
+          </View>
+          <View style={styles.recordBtnWrap}>
+            {isRecording && (
+              <Animated.View
+                style={[
+                  styles.recordPulse,
+                  { borderColor: "#EF4444", transform: [{ scale: pulseAnim }] },
+                ]}
+              />
+            )}
+            <TouchableOpacity
+              style={[
+                styles.recordButton,
+                { backgroundColor: isRecording ? "#EF4444" : Colors.primary, shadowColor: isRecording ? "#EF4444" : Colors.primary },
+              ]}
+              onPress={isRecording ? stopRecording : startRecording}
+              activeOpacity={0.85}
+            >
+              {isRecording ? <Square size={24} color="#FFF" fill="#FFF" /> : <Mic size={28} color="#FFF" />}
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* ── NOTES LIST ── */}
         {voiceNotes.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>🎙️</Text>
+            <View style={styles.emptyIcon}>
+              <Volume2 size={30} color={Colors.primary} />
+            </View>
             <Text style={styles.emptyTitle}>No recordings yet</Text>
-            <Text style={styles.emptySubtitle}>Tap the button above to start recording</Text>
+            <Text style={styles.emptySubtitle}>Tap the mic button above to record your first voice note.</Text>
           </View>
         ) : (
-          voiceNotes.map((note) => (
-            <View key={note.id} style={styles.noteCard}>
-              <TouchableOpacity
-                style={[styles.playBtn, { backgroundColor: `${Colors.primary}33` }, playingId === note.id && { backgroundColor: Colors.primary }]}
-                onPress={() => playNote(note)}
-              >
-                <Text style={styles.playIcon}>{playingId === note.id ? "⏸" : "▶"}</Text>
-              </TouchableOpacity>
-              <View style={styles.noteInfo}>
-                <Text style={styles.noteTitle}>{note.title}</Text>
-                <Text style={styles.noteMeta}>
-                  {formatDate(note.createdAt)} · {formatDuration(note.duration)}
-                </Text>
-                {note.reminderDate && (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4, backgroundColor: `${Colors.primary}12`, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, alignSelf: "flex-start", marginBottom: 6 }}>
-                    <Text style={{ fontSize: 10, fontWeight: "700", color: Colors.primary }}>
-                      🔔 {formatDate(note.reminderDate)} {note.tamilReminderEnabled ? "(தமிழ் நினைவூட்டல்)" : ""}
-                    </Text>
+          voiceNotes.map((note) => {
+            const isPlaying = playingId === note.id;
+            return (
+              <View key={note.id} style={styles.noteCard}>
+                <TouchableOpacity
+                  style={[styles.playBtn, { backgroundColor: isPlaying ? Colors.primary : Colors.primary + "28" }]}
+                  onPress={() => playNote(note)}
+                  activeOpacity={0.8}
+                >
+                  {isPlaying
+                    ? <Pause size={18} color="#FFF" fill="#FFF" />
+                    : <Play size={18} color={Colors.primary} fill={Colors.primary} />}
+                </TouchableOpacity>
+
+                <View style={styles.noteInfo}>
+                  <Text style={styles.noteTitle} numberOfLines={1}>{note.title}</Text>
+                  <Text style={styles.noteMeta}>{formatDate(note.createdAt)} · {formatDuration(note.duration)}</Text>
+
+                  {note.reminderDate ? (
+                    <View style={[styles.reminderChip, { backgroundColor: Colors.primary + "22" }]}>
+                      <Bell size={10} color={Colors.primary} />
+                      <Text style={[styles.reminderChipTxt, { color: Colors.primary }]} numberOfLines={1}>
+                        {formatReminderDate(note.reminderDate)}{note.tamilReminderEnabled ? " · Tamil" : ""}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.waveform}>
+                    {Array.from({ length: 20 }).map((_, i) => (
+                      <View
+                        key={i}
+                        style={[
+                          styles.wavebar,
+                          {
+                            height: 4 + Math.abs(Math.sin(i * 0.9)) * 16,
+                            backgroundColor: isPlaying ? Colors.primary : Colors.primary + "45",
+                          },
+                        ]}
+                      />
+                    ))}
                   </View>
-                )}
-                <View style={styles.waveform}>
-                  {Array.from({ length: 20 }).map((_, i) => (
-                    <View
-                      key={i}
-                      style={[
-                        styles.wavebar,
-                        {
-                          height: 4 + Math.random() * 20,
-                          backgroundColor: playingId === note.id ? Colors.primary : `${Colors.primary}33`,
-                        },
-                      ]}
-                    />
-                  ))}
+                </View>
+
+                <View style={styles.noteActions}>
+                  <TouchableOpacity
+                    onPress={() => openReminderModal(note)}
+                    style={[styles.actionBtn, note.reminderDate && { backgroundColor: Colors.primary + "28" }]}
+                  >
+                    <Bell size={16} color={note.reminderDate ? Colors.primary : "rgba(255,255,255,0.7)"} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => handleDelete(note.id)}
+                    style={[styles.actionBtn, { backgroundColor: "rgba(239,68,68,0.16)" }]}
+                  >
+                    <Trash2 size={16} color="#EF4444" />
+                  </TouchableOpacity>
                 </View>
               </View>
-              <TouchableOpacity onPress={() => openReminderModal(note)} style={{ padding: 8 }}>
-                <Text style={{ fontSize: 18 }}>🔔</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => handleDelete(note.id)} style={styles.deleteBtn}>
-                <Text style={styles.deleteIcon}>🗑</Text>
-              </TouchableOpacity>
-            </View>
-          ))
+            );
+          })
         )}
-        <View style={{ height: 100 }} />
+        <View style={{ height: 60 }} />
       </ScrollView>
 
-      {/* ── Voice Note Reminder Modal (Full Screen) ── */}
+      {/* ── REMINDER MODAL ── */}
       <Modal visible={isReminderModalVisible} animationType="slide" transparent={false}>
-        <SafeAreaView style={styles.fullScreenContainer} edges={["top", "bottom"]}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={{ flex: 1 }}
-          >
+        <SafeAreaView style={styles.modalContainer} edges={["top", "bottom"]}>
+          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
             <ScrollView
-              contentContainerStyle={styles.fullScreenContent}
+              contentContainerStyle={styles.modalContent}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
-              {/* Title Row */}
-              <View style={styles.sheetTitleRow}>
-                <Text style={styles.sheetTitle}>🎙️ Voice Note Reminder</Text>
-                <TouchableOpacity
-                  onPress={() => setIsReminderModalVisible(false)}
-                  style={styles.sheetClose}
-                >
-                  <Text style={styles.sheetCloseText}>✕</Text>
+              {/* Header */}
+              <View style={styles.modalHeader}>
+                <View style={styles.modalHeaderLeft}>
+                  <View style={[styles.modalIcon, { backgroundColor: Colors.primary + "25" }]}>
+                    <Bell size={18} color={Colors.primary} />
+                  </View>
+                  <Text style={styles.modalTitle}>Voice Note Reminder</Text>
+                </View>
+                <TouchableOpacity onPress={() => setIsReminderModalVisible(false)} style={styles.modalClose}>
+                  <X size={16} color="#FFF" />
                 </TouchableOpacity>
               </View>
 
-              {/* Note Title Rename */}
-              <Text style={styles.formLabel}>📝 Rename Voice Note</Text>
-              <View style={styles.inputContainer}>
+              {/* Rename */}
+              <View style={styles.labelRow}>
+                <Pencil size={13} color="rgba(255,255,255,0.65)" />
+                <Text style={styles.formLabel}>Rename note</Text>
+              </View>
+              <View style={[styles.inputContainer, { borderColor: Colors.primary }]}>
                 <TextInput
                   style={styles.formInputFlat}
                   placeholder="Rename recording..."
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="rgba(255,255,255,0.35)"
                   value={noteTitle}
                   onChangeText={setNoteTitle}
                 />
               </View>
 
-              {/* Reminder Switch */}
-              <View style={styles.switchRow}>
-                <View>
-                  <Text style={styles.switchLabel}>⏰ Set Reminder Alert</Text>
-                  <Text style={styles.switchSubLabel}>Schedule a notification for this note</Text>
+              {/* Reminder toggle */}
+              <View style={styles.switchCard}>
+                <View style={[styles.switchIconBox, { backgroundColor: reminderEnabled ? Colors.primary + "25" : "rgba(255,255,255,0.08)" }]}>
+                  <Bell size={17} color={reminderEnabled ? Colors.primary : "rgba(255,255,255,0.7)"} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.switchLabel}>Set Reminder Alert</Text>
+                  <Text style={styles.switchSubLabel}>Get a notification for this note</Text>
                 </View>
                 <Switch
                   value={reminderEnabled}
                   onValueChange={setReminderEnabled}
-                  trackColor={{ true: Colors.primary }}
+                  trackColor={{ false: "#4B4B55", true: Colors.primary }}
                   thumbColor={reminderEnabled ? "#FFF" : "#F4F4F5"}
                 />
               </View>
 
               {reminderEnabled && (
                 <>
-                  {/* Date & Time Pickers */}
-                  <Text style={styles.formLabel}>📅 Alert Date & Time</Text>
+                  <View style={[styles.labelRow, { marginTop: 18 }]}>
+                    <Calendar size={13} color="rgba(255,255,255,0.65)" />
+                    <Text style={styles.formLabel}>Alert date & time</Text>
+                  </View>
                   <View style={styles.dateRow}>
                     <TouchableOpacity style={styles.datePill} onPress={() => setShowDatePicker(true)}>
-                      <Text style={styles.datePillText}>📅 {reminderTime.toLocaleDateString()}</Text>
+                      <Calendar size={15} color={Colors.primary} />
+                      <Text style={styles.datePillText}>{reminderTime.toLocaleDateString()}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.datePill} onPress={() => setShowTimePicker(true)}>
-                      <Text style={styles.datePillText}>🕐 {reminderTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+                      <Clock size={15} color={Colors.primary} />
+                      <Text style={styles.datePillText}>
+                        {reminderTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </Text>
                     </TouchableOpacity>
                   </View>
+                  <Text style={styles.helperTxt}>
+                    Reminder time: {formatReminderDate(reminderTime.toISOString())}
+                  </Text>
 
                   {showDatePicker && (
                     <DateTimePicker
                       value={reminderTime}
                       mode="date"
                       display={Platform.OS === "ios" ? "inline" : "default"}
-                      onChange={(_, d) => { setShowDatePicker(false); if (d) setReminderTime(d); }}
+                      onChange={(_, d) => {
+                        setShowDatePicker(false);
+                        if (d) {
+                          const next = new Date(reminderTime);
+                          next.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+                          setReminderTime(next);
+                        }
+                      }}
                     />
                   )}
                   {showTimePicker && (
@@ -405,55 +508,69 @@ export default function VoiceNotesScreen() {
                       value={reminderTime}
                       mode="time"
                       display={Platform.OS === "ios" ? "inline" : "default"}
-                      onChange={(_, d) => { setShowTimePicker(false); if (d) setReminderTime(d); }}
+                      onChange={(_, d) => {
+                        setShowTimePicker(false);
+                        if (d) {
+                          const next = new Date(reminderTime);
+                          next.setHours(d.getHours(), d.getMinutes(), 0, 0);
+                          setReminderTime(next);
+                        }
+                      }}
                     />
                   )}
 
-                  {/* Tamil Toggle */}
-                  <View style={[styles.switchRow, { marginTop: 16 }]}>
-                    <View>
-                      <Text style={styles.switchLabel}>தமிழ் நினைவூட்டல் (Tamil Notification)</Text>
-                      <Text style={styles.switchSubLabel}>குரல் குறிப்புக்கான தமிழ் நினைவூட்டலை அனுப்பும்</Text>
+                  {/* Tamil toggle */}
+                  <View style={[styles.switchCard, { marginTop: 16 }]}>
+                    <View style={[styles.switchIconBox, { backgroundColor: tamilEnabled ? Colors.primary + "25" : "rgba(255,255,255,0.08)" }]}>
+                      <Text style={{ fontSize: 13, fontWeight: "900", color: tamilEnabled ? Colors.primary : "rgba(255,255,255,0.7)" }}>த</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.switchLabel}>தமிழ் நினைவூட்டல்</Text>
+                      <Text style={styles.switchSubLabel}>Tamil notification message</Text>
                     </View>
                     <Switch
                       value={tamilEnabled}
                       onValueChange={setTamilEnabled}
-                      trackColor={{ false: "#E2E8F0", true: `${Colors.primary}33` }}
-                      thumbColor={tamilEnabled ? Colors.primary : "#94A3B8"}
+                      trackColor={{ false: "#4B4B55", true: Colors.primary }}
+                      thumbColor={tamilEnabled ? "#FFF" : "#F4F4F5"}
                     />
                   </View>
 
-                  {/* Tamil message input */}
                   {tamilEnabled && (
-                    <View style={{ marginTop: 16 }}>
-                      <Text style={styles.formLabel}>தமிழ் செய்தி (Custom Tamil Message)</Text>
+                    <View style={{ marginTop: 14 }}>
+                      <View style={styles.labelRow}>
+                        <Pencil size={13} color="rgba(255,255,255,0.65)" />
+                        <Text style={styles.formLabel}>தமிழ் செய்தி (custom message)</Text>
+                      </View>
                       <View style={styles.inputContainer}>
                         <TextInput
                           style={styles.formInputFlat}
                           placeholder="தமிழ் செய்தி எழுதவும்..."
-                          placeholderTextColor="#94A3B8"
+                          placeholderTextColor="rgba(255,255,255,0.35)"
                           value={tamilMessage}
                           onChangeText={setTamilMessage}
                         />
                       </View>
 
-                      {/* Templates */}
-                      <Text style={[styles.formLabel, { fontSize: 11, color: "#6B7280" }]}>விரைவுத் தேர்வுகள் (Templates):</Text>
+                      <Text style={styles.templateLabel}>Quick picks</Text>
                       <View style={styles.templateRow}>
                         {[
                           "இதை முக்கியமாகக் கேட்கவும்",
                           "இன்றைய குரல் குறிப்பு நினைவூட்டல்",
-                          "சேமித்த குரல் குறிப்பை கேட்கவும்"
+                          "சேமித்த குரல் குறிப்பை கேட்கவும்",
                         ].map((temp) => (
                           <TouchableOpacity
                             key={temp}
                             style={[
                               styles.templateChip,
-                              tamilMessage === temp && [styles.templateChipActive, { borderColor: Colors.primary, backgroundColor: `${Colors.primary}33` }]
+                              tamilMessage === temp && {
+                                borderColor: Colors.primary,
+                                backgroundColor: Colors.primary + "25",
+                              },
                             ]}
                             onPress={() => setTamilMessage(temp)}
                           >
-                            <Text style={[styles.templateText, tamilMessage === temp && [styles.templateTextActive, { color: Colors.primary }]]}>
+                            <Text style={[styles.templateText, tamilMessage === temp && { color: Colors.primary }]}>
                               {temp}
                             </Text>
                           </TouchableOpacity>
@@ -464,9 +581,19 @@ export default function VoiceNotesScreen() {
                 </>
               )}
 
-              {/* Action Buttons */}
-              <TouchableOpacity style={[styles.saveBtn, { backgroundColor: Colors.primary, shadowColor: Colors.primary }]} onPress={handleSaveReminder}>
-                <Text style={styles.saveBtnText}>Save Changes</Text>
+              {/* Save */}
+              <TouchableOpacity
+                style={[
+                  styles.saveBtn,
+                  { backgroundColor: Colors.primary, shadowColor: Colors.primary },
+                  isSavingReminder && { opacity: 0.6 },
+                ]}
+                onPress={handleSaveReminder}
+                disabled={isSavingReminder}
+                activeOpacity={0.85}
+              >
+                <Save size={18} color="#FFF" />
+                <Text style={styles.saveBtnText}>{isSavingReminder ? "Saving…" : "Save Changes"}</Text>
               </TouchableOpacity>
             </ScrollView>
           </KeyboardAvoidingView>
@@ -478,174 +605,134 @@ export default function VoiceNotesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#34343B" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-  },
-  backBtn: { padding: 4 },
-  backArrow: { fontSize: 32, color: "#171717", lineHeight: 36 },
-  headerTitle: { fontSize: 20, fontWeight: "800", color: "#FFFFFF" },
 
-  recordSection: {
-    alignItems: "center",
-    paddingVertical: 32,
-    position: "relative",
+  // Header
+  header: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    paddingHorizontal: 20, paddingVertical: 14,
+  },
+  headerBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    alignItems: "center", justifyContent: "center",
+  },
+  headerTitle: { fontSize: 19, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.3 },
+  headerSub: { fontSize: 11, color: "rgba(255,255,255,0.5)", fontWeight: "600", marginTop: 2 },
+
+  scrollContent: { paddingHorizontal: 20, paddingTop: 6 },
+
+  // Record hero card
+  recordCard: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    backgroundColor: "#2A2A32", borderRadius: 24, padding: 18, marginBottom: 18,
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.12)",
+  },
+  recordLeft: { flex: 1, paddingRight: 12 },
+  recordLabel: { fontSize: 10, fontWeight: "800", color: "rgba(255,255,255,0.5)", letterSpacing: 1.5, marginBottom: 4 },
+  recordTitle: { fontSize: 22, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.4 },
+  recordSub: { fontSize: 12, color: "rgba(255,255,255,0.55)", fontWeight: "500", marginTop: 4, lineHeight: 17 },
+  liveChip: {
+    flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start",
+    backgroundColor: "rgba(239,68,68,0.18)", paddingHorizontal: 10, paddingVertical: 4,
+    borderRadius: 10, marginTop: 10,
+  },
+  liveDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: "#EF4444" },
+  liveChipTxt: { fontSize: 9, fontWeight: "900", color: "#EF4444", letterSpacing: 1 },
+  recordBtnWrap: { width: 84, height: 84, alignItems: "center", justifyContent: "center" },
+  recordPulse: {
+    position: "absolute", width: 84, height: 84, borderRadius: 42,
+    borderWidth: 2, opacity: 0.5,
   },
   recordButton: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 8,
-    marginBottom: 14,
-  },
-  recordButtonActive: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#EF4444",
-    shadowColor: "#EF4444",
-  },
-  recordIcon: { fontSize: 36 },
-  recordLabel: { fontSize: 15, fontWeight: "600", color: "#374151" },
-  recordingDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#EF4444",
-    position: "absolute",
-    top: 26,
-    right: 120,
+    width: 70, height: 70, borderRadius: 35,
+    alignItems: "center", justifyContent: "center",
+    shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35,
+    shadowRadius: 12, elevation: 8,
   },
 
-  scrollContent: { paddingHorizontal: 20 },
+  // Note cards
   noteCard: {
-    backgroundColor: "#FFF",
-    borderRadius: 20,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    elevation: 2,
-    gap: 12,
+    flexDirection: "row", alignItems: "center",
+    backgroundColor: "#2A2A32", borderRadius: 20, padding: 14, marginBottom: 12,
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", gap: 12,
   },
-  playBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  playIcon: { fontSize: 18 },
+  playBtn: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
   noteInfo: { flex: 1 },
-  noteTitle: { fontSize: 15, fontWeight: "700", color: "#171717", marginBottom: 4 },
-  noteMeta: { fontSize: 12, color: "#6B7280", marginBottom: 8 },
-  waveform: { flexDirection: "row", alignItems: "center", gap: 2, height: 24 },
+  noteTitle: { fontSize: 15, fontWeight: "800", color: "#FFFFFF", marginBottom: 3 },
+  noteMeta: { fontSize: 11, color: "rgba(255,255,255,0.5)", marginBottom: 8, fontWeight: "600" },
+  reminderChip: {
+    flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start",
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginBottom: 8, maxWidth: "100%",
+  },
+  reminderChipTxt: { fontSize: 10, fontWeight: "700", flexShrink: 1 },
+  waveform: { flexDirection: "row", alignItems: "center", gap: 2, height: 22 },
   wavebar: { width: 3, borderRadius: 2 },
-  deleteBtn: { padding: 4 },
-  deleteIcon: { fontSize: 18 },
+  noteActions: { gap: 8 },
+  actionBtn: {
+    width: 34, height: 34, borderRadius: 17,
+    alignItems: "center", justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
 
-  emptyState: { alignItems: "center", marginTop: 40 },
-  emptyEmoji: { fontSize: 60, marginBottom: 16 },
-  emptyTitle: { fontSize: 20, fontWeight: "800", color: "#171717", marginBottom: 8 },
-  emptySubtitle: { fontSize: 14, color: "#6B7280" },
+  // Empty state
+  emptyState: { alignItems: "center", marginTop: 40, paddingHorizontal: 20 },
+  emptyIcon: {
+    width: 72, height: 72, borderRadius: 36,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    alignItems: "center", justifyContent: "center", marginBottom: 16,
+  },
+  emptyTitle: { fontSize: 18, fontWeight: "800", color: "#FFFFFF", marginBottom: 6 },
+  emptySubtitle: { fontSize: 13, color: "rgba(255,255,255,0.55)", textAlign: "center", lineHeight: 19 },
 
-  // Reminder Modal (Full Screen)
-  fullScreenContainer: { flex: 1, backgroundColor: "#FFFFFF" },
-  fullScreenContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 34 },
-  sheetTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
-  sheetTitle: { fontSize: 20, fontWeight: "900", color: "#171717" },
-  sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#F3F4F6", alignItems: "center", justifyContent: "center" },
-  sheetCloseText: { fontSize: 14, color: "#6B7280", fontWeight: "700" },
-  formLabel: { fontSize: 13, fontWeight: "700", color: "#374151", marginBottom: 10, marginTop: 16 },
+  // Reminder modal (dark app UI)
+  modalContainer: { flex: 1, backgroundColor: "#34343B" },
+  modalContent: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 34 },
+  modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 },
+  modalHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
+  modalIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  modalTitle: { fontSize: 19, fontWeight: "800", color: "#FFFFFF" },
+  modalClose: {
+    width: 34, height: 34, borderRadius: 17,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    alignItems: "center", justifyContent: "center",
+  },
+  labelRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
+  formLabel: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.65)" },
   inputContainer: {
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#F9FAFB",
-    marginBottom: 16,
+    borderWidth: 1.5, borderColor: "rgba(255,255,255,0.12)",
+    borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12,
+    backgroundColor: "#2A2A32", marginBottom: 16,
   },
-  formInputFlat: {
-    fontSize: 15,
-    color: "#171717",
-    fontWeight: "600",
+  formInputFlat: { fontSize: 15, color: "#FFFFFF", fontWeight: "600" },
+  switchCard: {
+    flexDirection: "row", alignItems: "center", gap: 12,
+    backgroundColor: "#2A2A32", borderRadius: 16, padding: 12,
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.12)",
   },
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginVertical: 8,
-  },
-  switchLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1E293B",
-  },
-  switchSubLabel: {
-    fontSize: 11,
-    color: "#64748B",
-    fontWeight: "600",
-    marginTop: 2,
-  },
-  dateRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
+  switchIconBox: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  switchLabel: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
+  switchSubLabel: { fontSize: 11, color: "rgba(255,255,255,0.5)", fontWeight: "500", marginTop: 2 },
+  dateRow: { flexDirection: "row", gap: 10, marginBottom: 10 },
   datePill: {
-    flex: 1,
-    backgroundColor: "#F9FAFB",
-    borderRadius: 14,
-    paddingVertical: 12,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
+    flex: 1, flexDirection: "row", gap: 8,
+    backgroundColor: "#2A2A32", borderRadius: 14, paddingVertical: 12,
+    alignItems: "center", justifyContent: "center",
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.12)",
   },
-  datePillText: { fontSize: 13, fontWeight: "700", color: "#374151" },
-  templateRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 8,
-    marginBottom: 16,
-  },
+  datePillText: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
+  helperTxt: { fontSize: 11, color: "rgba(255,255,255,0.45)", fontWeight: "600", marginBottom: 8 },
+  templateLabel: { fontSize: 11, fontWeight: "700", color: "rgba(255,255,255,0.45)", marginBottom: 8 },
+  templateRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
   templateChip: {
-    backgroundColor: "#F3F4F6",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    backgroundColor: "#2A2A32", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)",
+    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12,
   },
-  templateChipActive: {
-    backgroundColor: "#FFF0F6",
-    borderColor: "#F472B6",
-    borderWidth: 1.5,
-  },
-  templateText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#4B5563",
-  },
-  templateTextActive: {
-    color: "#F472B6",
-  },
+  templateText: { fontSize: 11, fontWeight: "700", color: "rgba(255,255,255,0.65)" },
   saveBtn: {
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: "center",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 4,
-    marginTop: 10,
+    flexDirection: "row", gap: 8,
+    paddingVertical: 16, borderRadius: 18, alignItems: "center", justifyContent: "center",
+    shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3,
+    shadowRadius: 12, elevation: 5, marginTop: 18,
   },
   saveBtnText: { color: "#FFF", fontSize: 16, fontWeight: "800" },
 });

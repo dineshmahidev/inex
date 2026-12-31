@@ -194,7 +194,7 @@ export default function NotesScreen() {
             behavior={Platform.OS === "ios" ? "padding" : "height"}
             style={{ width: "100%" }}
           >
-            <View style={{ backgroundColor: selectedColor, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: "rgba(0,0,0,0.1)" }}>
+            <View style={{ backgroundColor: "#34343B", borderRadius: 24, padding: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", shadowColor: "#000", shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.35, shadowRadius: 20, elevation: 8 }}>
               <View style={styles.sheetTitleRow}>
                 <Text style={styles.sheetTitle}>
                   {editNote ? "Edit Note" : "New Sticky"}
@@ -219,27 +219,29 @@ export default function NotesScreen() {
                 ))}
               </ScrollView>
 
-
-              <TextInput
-                style={styles.titleInput}
-                placeholder="Title"
-                placeholderTextColor="#9CA3AF"
-                value={title}
-                onChangeText={setTitle}
-                maxLength={80}
-              />
-              <TextInput
-                style={styles.bodyInput}
-                placeholder="Write your note..."
-                placeholderTextColor="#9CA3AF"
-                value={body}
-                onChangeText={setBody}
-                multiline
-                textAlignVertical="top"
-              />
+              {/* Sticky preview / editor */}
+              <View style={{ backgroundColor: selectedColor, borderRadius: 18, padding: 16 }}>
+                <TextInput
+                  style={styles.titleInput}
+                  placeholder="Title"
+                  placeholderTextColor="rgba(36,35,43,0.4)"
+                  value={title}
+                  onChangeText={setTitle}
+                  maxLength={80}
+                />
+                <TextInput
+                  style={styles.bodyInput}
+                  placeholder="Write your note..."
+                  placeholderTextColor="rgba(36,35,43,0.4)"
+                  value={body}
+                  onChangeText={setBody}
+                  multiline
+                  textAlignVertical="top"
+                />
+              </View>
 
               {/* Save Button */}
-              <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
+              <TouchableOpacity style={[styles.saveBtn, { backgroundColor: Colors.primary }]} onPress={handleSave}>
                 <Text style={styles.saveBtnTxt}>
                   {editNote ? "Save Changes" : "Pin It"}
                 </Text>
@@ -252,11 +254,11 @@ export default function NotesScreen() {
       {/* View Note (read-only) */}
       <Modal visible={!!viewNote} animationType="fade" transparent={true}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: 20 }}>
-          <View style={{ width: "100%", backgroundColor: viewNote?.color || "#FFF", borderRadius: 20, padding: 20, maxHeight: "80%" }}>
+          <View style={{ width: "100%", backgroundColor: viewNote?.color || "#FFF", borderRadius: 24, padding: 20, maxHeight: "80%" }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <Text style={{ fontSize: 20, fontWeight: "800", color: "#171717" }}>{viewNote?.title || "Untitled"}</Text>
-              <TouchableOpacity onPress={() => setViewNote(null)}>
-                <Text style={{ fontSize: 20, color: "#171717" }}>✕</Text>
+              <Text style={{ fontSize: 20, fontWeight: "800", color: "#24232B", flex: 1, marginRight: 10 }}>{viewNote?.title || "Untitled"}</Text>
+              <TouchableOpacity onPress={() => setViewNote(null)} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: "rgba(0,0,0,0.08)", alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontSize: 14, color: "#24232B", fontWeight: "700" }}>✕</Text>
               </TouchableOpacity>
             </View>
             <ScrollView>
@@ -264,13 +266,13 @@ export default function NotesScreen() {
             </ScrollView>
             <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
               <TouchableOpacity
-                style={{ flex: 1, backgroundColor: Colors.primary, paddingVertical: 12, borderRadius: 12, alignItems: "center" }}
+                style={{ flex: 1, backgroundColor: Colors.primary, paddingVertical: 13, borderRadius: 14, alignItems: "center" }}
                 onPress={() => { if (viewNote) { openEdit(viewNote); setViewNote(null); } }}
               >
                 <Text style={{ color: "#FFF", fontWeight: "800" }}>Edit</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={{ flex: 1, backgroundColor: "#EF4444", paddingVertical: 12, borderRadius: 12, alignItems: "center" }}
+                style={{ flex: 1, backgroundColor: "#EF4444", paddingVertical: 13, borderRadius: 14, alignItems: "center" }}
                 onPress={() => { if (viewNote) { handleDelete(viewNote.id); setViewNote(null); } }}
               >
                 <Text style={{ color: "#FFF", fontWeight: "800" }}>Delete</Text>
@@ -365,31 +367,31 @@ const styles = StyleSheet.create({
   fullScreenContainer: { flex: 1 },
   fullScreenContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 34, flexGrow: 1 },
   sheetTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
-  sheetTitle: { fontSize: 18, fontWeight: "800", color: "#171717" },
-  sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: "rgba(0,0,0,0.06)", alignItems: "center", justifyContent: "center" },
-  sheetCloseTxt: { fontSize: 14, color: "#475569", fontWeight: "700" },
+  sheetTitle: { fontSize: 18, fontWeight: "800", color: "#FFFFFF" },
+  sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" },
+  sheetCloseTxt: { fontSize: 14, color: "#FFFFFF", fontWeight: "700" },
   saveBtn: {
-    backgroundColor: "#171717",
-    borderRadius: 20,
+    backgroundColor: "#E84AAE",
+    borderRadius: 18,
     paddingVertical: 16,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
     elevation: 4,
     marginTop: 16,
   },
   saveBtnTxt: { color: "#FFF", fontSize: 15, fontWeight: "800" },
   colorRow: { marginBottom: 16 },
   colorDot: { width: 28, height: 28, borderRadius: 14, marginRight: 10 },
-  colorDotSelected: { borderWidth: 3, borderColor: "#374151" },
+  colorDotSelected: { borderWidth: 3, borderColor: "#FFFFFF" },
   titleInput: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#171717",
-    marginBottom: 12,
+    color: "#24232B",
+    marginBottom: 10,
     paddingVertical: 4,
   },
   bodyInput: {
@@ -397,6 +399,6 @@ const styles = StyleSheet.create({
     color: "#374151",
     lineHeight: 22,
     flex: 1,
-    minHeight: 200,
+    minHeight: 120,
   },
 });

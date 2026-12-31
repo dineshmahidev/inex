@@ -22,7 +22,7 @@ import { createAudioPlayer } from "expo-audio";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ViewShot from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
-import { Share2, Droplets, Dumbbell, Footprints, Brain, Moon, BookOpen, Apple, Pill, Wallet, Palette, Music, PenTool, Laptop, Leaf, Sprout, Smile, Brush, Target, Heart, Star, Zap, Activity, Trophy, Coffee, Book } from "lucide-react-native";
+import { Share2, Droplets, Dumbbell, Footprints, Brain, Moon, BookOpen, Apple, Pill, Wallet, Palette, Music, PenTool, Laptop, Leaf, Sprout, Smile, Brush, Target, Heart, Star, Zap, Activity, Trophy, Coffee, Book, CheckCircle2 } from "lucide-react-native";
 import LottieView from "lottie-react-native";
 import MrCookieDrinkLottie from "@/assets/Mr. Cookie_ Drink.json";
 import RunningPigeonLottie from "@/assets/running pigeon.json";
@@ -427,6 +427,26 @@ function HabitDetailContent({ habit }: { habit: Habit }) {
       Alert.alert("Error sharing image");
     }
   };
+
+  // Monthly Calendar state
+  const [calDate, setCalDate] = useState(() => {
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), 1);
+  });
+  const [selectedDay, setSelectedDay] = useState<{ date: Date; dateStr: string; count: number } | null>(null);
+
+  const logCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    (habit.logs || []).forEach((l) => {
+      counts[l] = (counts[l] || 0) + 1;
+    });
+    return counts;
+  }, [habit.logs]);
+
+  const calYear = calDate.getFullYear();
+  const calMonth = calDate.getMonth();
+  const calDaysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const calFirstDayIndex = (new Date(calYear, calMonth, 1).getDay() + 6) % 7; // Monday first
 
   // Celebration States
   const [celebrationVisible, setCelebrationVisible] = useState(false);
@@ -869,25 +889,127 @@ function HabitDetailContent({ habit }: { habit: Habit }) {
           </View>
         </View>
 
-        {/* History */}
-        <View style={styles.historyHeader}>
-          <Text style={styles.cardLabel}>History</Text>
-          <Text style={[styles.viewAll, { color: habitColor }]}>View All</Text>
-        </View>
-
-        {historyEntries.length === 0 ? (
-          <Text style={styles.emptyHistory}>No history yet. Start tracking today!</Text>
-        ) : (
-          historyEntries.map((entry, i) => (
-            <View key={i} style={styles.historyRow}>
-              <Text style={styles.historyDate}>{formatDate(entry.date)}</Text>
-              <Text style={[styles.historyCount, { color: habitColor }]}>{entry.count} {goalUnit}</Text>
+        {/* Monthly Calendar */}
+        <View style={styles.card}>
+          <View style={styles.calHeader}>
+            <Text style={styles.cardLabel}>Monthly Calendar</Text>
+            <View style={styles.calNav}>
+              <TouchableOpacity
+                style={styles.calNavBtn}
+                onPress={() => { setCalDate(new Date(calYear, calMonth - 1, 1)); Haptics.selectionAsync(); }}
+              >
+                <Text style={styles.calNavTxt}>‹</Text>
+              </TouchableOpacity>
+              <Text style={styles.calMonthTxt}>
+                {calDate.toLocaleString("en-US", { month: "short", year: "numeric" })}
+              </Text>
+              <TouchableOpacity
+                style={styles.calNavBtn}
+                onPress={() => { setCalDate(new Date(calYear, calMonth + 1, 1)); Haptics.selectionAsync(); }}
+              >
+                <Text style={styles.calNavTxt}>›</Text>
+              </TouchableOpacity>
             </View>
-          ))
-        )}
+          </View>
+
+          <View style={styles.calWeekRow}>
+            {DAY_LABELS.map((d, i) => (
+              <Text key={i} style={styles.calWeekTxt}>{d}</Text>
+            ))}
+          </View>
+
+          <View style={styles.calGrid}>
+            {Array.from({ length: calFirstDayIndex }).map((_, i) => (
+              <View key={`empty-${i}`} style={styles.calCell} />
+            ))}
+            {Array.from({ length: calDaysInMonth }).map((_, i) => {
+              const dayNum = i + 1;
+              const dateObj = new Date(calYear, calMonth, dayNum);
+              const dateStr = dateObj.toISOString().slice(0, 10);
+              const count = logCounts[dateStr] || 0;
+              const checked = count > 0;
+              const isToday = dateStr === todayStr;
+              return (
+                <TouchableOpacity
+                  key={dateStr}
+                  style={styles.calCell}
+                  activeOpacity={checked ? 0.6 : 1}
+                  onPress={() => {
+                    if (checked) {
+                      setSelectedDay({ date: dateObj, dateStr, count });
+                      Haptics.selectionAsync();
+                    }
+                  }}
+                >
+                  <View
+                    style={[
+                      styles.calDayCircle,
+                      isToday && { borderWidth: 1.5, borderColor: habitColor },
+                      checked && { backgroundColor: habitColor, borderColor: habitColor },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.calDayTxt,
+                        checked && { color: "#FFFFFF", fontWeight: "800" },
+                        isToday && !checked && { color: habitColor, fontWeight: "900" },
+                      ]}
+                    >
+                      {dayNum}
+                    </Text>
+                  </View>
+                  {checked ? <Text style={styles.calCountTxt}>{count}×</Text> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.calHint}>Tap a checked day to see how many times</Text>
+        </View>
 
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* Mini popup: selected day count */}
+      <Modal
+        visible={!!selectedDay}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedDay(null)}
+      >
+        <TouchableOpacity
+          style={styles.calPopupOverlay}
+          activeOpacity={1}
+          onPress={() => setSelectedDay(null)}
+        >
+          <View style={styles.calPopupCard}>
+            <View style={[styles.calPopupIcon, { backgroundColor: habitColor + "25" }]}>
+              <CheckCircle2 size={34} color={habitColor} />
+            </View>
+            <Text style={styles.calPopupDate}>
+              {selectedDay
+                ? selectedDay.date.toLocaleDateString("en-US", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })
+                : ""}
+            </Text>
+            <Text style={[styles.calPopupCount, { color: habitColor }]}>
+              {selectedDay?.count ?? 0} {goalUnit}
+            </Text>
+            <Text style={styles.calPopupGoal}>
+              {selectedDay && selectedDay.count >= goal ? "Goal reached! 🎉" : `Goal: ${goal} ${goalUnit}`}
+            </Text>
+            <TouchableOpacity
+              style={[styles.calPopupBtn, { backgroundColor: habitColor }]}
+              onPress={() => setSelectedDay(null)}
+            >
+              <Text style={styles.calPopupBtnTxt}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Full-screen Celebration Overlay */}
       {celebrationVisible && (
@@ -1219,13 +1341,68 @@ const styles = StyleSheet.create({
   unitIconDone: {},
 
   weekStats: { flexDirection: "row", gap: 40, marginBottom: 20 },
-  weekStatValue: { fontSize: 20, fontWeight: "900", color: "#171717" },
+  weekStatValue: { fontSize: 20, fontWeight: "900", color: "#FFFFFF" },
   weekStatSub: { fontSize: 12, color: "#9CA3AF", marginTop: 2 },
 
   barChart: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", height: BAR_MAX_HEIGHT + 24 },
   barCol: { alignItems: "center", flex: 1 },
   bar: { width: 14, borderRadius: 7, marginBottom: 8 },
   barDay: { fontSize: 11, color: "#9CA3AF", fontWeight: "600" },
+
+  // Monthly Calendar
+  calHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
+  calNav: { flexDirection: "row", alignItems: "center", gap: 8 },
+  calNavBtn: {
+    width: 28, height: 28, borderRadius: 14,
+    backgroundColor: "#2A2A32",
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.18)",
+    alignItems: "center", justifyContent: "center",
+  },
+  calNavTxt: { fontSize: 17, fontWeight: "800", color: "#FFFFFF", lineHeight: 20, marginTop: -2 },
+  calMonthTxt: { fontSize: 13, fontWeight: "800", color: "#FFFFFF", minWidth: 72, textAlign: "center" },
+  calWeekRow: { flexDirection: "row", marginBottom: 6 },
+  calWeekTxt: { flex: 1, textAlign: "center", fontSize: 11, fontWeight: "800", color: "rgba(255,255,255,0.5)" },
+  calGrid: { flexDirection: "row", flexWrap: "wrap" },
+  calCell: {
+    width: "14.2857%",
+    height: 46,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  calDayCircle: {
+    width: 32, height: 32, borderRadius: 16,
+    alignItems: "center", justifyContent: "center",
+    backgroundColor: "#2A2A32",
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.12)",
+  },
+  calDayTxt: { fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.75)" },
+  calCountTxt: { fontSize: 8, fontWeight: "800", color: "#FFFFFF", marginTop: 1, opacity: 0.85 },
+  calHint: { fontSize: 11, color: "rgba(255,255,255,0.45)", textAlign: "center", marginTop: 10, fontWeight: "600" },
+
+  // Day count popup
+  calPopupOverlay: {
+    flex: 1, backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center", justifyContent: "center", paddingHorizontal: 32,
+  },
+  calPopupCard: {
+    width: "100%",
+    backgroundColor: "#34343B",
+    borderRadius: 24,
+    padding: 24,
+    alignItems: "center",
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.18)",
+    shadowColor: "#000", shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3, shadowRadius: 24, elevation: 12,
+  },
+  calPopupIcon: {
+    width: 64, height: 64, borderRadius: 32,
+    alignItems: "center", justifyContent: "center", marginBottom: 12,
+  },
+  calPopupDate: { fontSize: 13, fontWeight: "700", color: "rgba(255,255,255,0.7)", textAlign: "center", marginBottom: 6 },
+  calPopupCount: { fontSize: 30, fontWeight: "900", letterSpacing: -0.5, marginBottom: 4 },
+  calPopupGoal: { fontSize: 13, fontWeight: "600", color: "rgba(255,255,255,0.55)", marginBottom: 18 },
+  calPopupBtn: { width: "100%", paddingVertical: 13, borderRadius: 16, alignItems: "center" },
+  calPopupBtnTxt: { fontSize: 14, fontWeight: "800", color: "#FFFFFF" },
 
   historyHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   viewAll: { fontSize: 13, fontWeight: "700" },

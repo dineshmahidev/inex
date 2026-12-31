@@ -2,6 +2,10 @@ import { AddTransactionModal } from "@/components/AddTransactionModal";
 import { formatWithCommas } from "@/constants/theme";
 import { useDatabase } from "@/hooks/useDatabase";
 import { exportToCSV, exportToPDF } from "@/utils/export";
+import {
+  TrendingUp, TrendingDown, Coffee, Car, Zap, CreditCard, Wallet, Briefcase,
+  ShoppingBag, Heart, Film, GraduationCap, Tag, Search, Plus, FileText, FileSpreadsheet,
+} from "lucide-react-native";
 import { endOfMonth, format, isWithinInterval, startOfMonth } from "date-fns";
 import React, { useEffect, useMemo, useState } from "react";
 
@@ -22,17 +26,17 @@ import LottieView from "lottie-react-native";
 
 const { width } = Dimensions.get("window");
 
-const EMOJI_MAP: Record<string, string> = {
-  "Food & Dining": "🍔",
-  "Travel & Cabs": "🚕",
-  "Home Bills": "🏠",
-  "EMI & Loans": "💳",
-  "Salary": "💼",
-  "Other Income": "✨",
-  "Shopping": "🛍️",
-  "Health": "💊",
-  "Entertainment": "🎬",
-  "Education": "📚",
+const CAT_ICON: Record<string, any> = {
+  "Food & Dining": Coffee,
+  "Travel & Cabs": Car,
+  "Home Bills": Zap,
+  "EMI & Loans": CreditCard,
+  "Salary": Wallet,
+  "Other Income": Briefcase,
+  "Shopping": ShoppingBag,
+  "Health": Heart,
+  "Entertainment": Film,
+  "Education": GraduationCap,
 };
 
 export default function HistoryScreen() {
@@ -93,9 +97,9 @@ export default function HistoryScreen() {
 
   const handleTxPress = (tx: any) => {
     Alert.alert("Transaction", "What would you like to do?", [
-      { text: "✏️ Edit", onPress: () => { setEditingTx(tx); setIsModalVisible(true); } },
+      { text: "Edit", onPress: () => { setEditingTx(tx); setIsModalVisible(true); } },
       {
-        text: "🗑 Delete", style: "destructive", onPress: () => {
+        text: "Delete", style: "destructive", onPress: () => {
           Alert.alert("Delete?", "This cannot be undone.", [
             { text: "Cancel", style: "cancel" },
             { text: "Delete", style: "destructive", onPress: () => deleteTransaction(tx.id) },
@@ -116,10 +120,9 @@ export default function HistoryScreen() {
     return Object.entries(map).sort(([a], [b]) => b.localeCompare(a));
   }, [filteredTransactions]);
 
-  const getCatEmoji = (catId: string, isIncome: boolean) => {
+  const getCatIcon = (catId: string, isIncome: boolean) => {
     const cat = categories.find((c) => c.id === catId);
-    if (!cat) return isIncome ? "💰" : "💸";
-    return EMOJI_MAP[cat.name] || (isIncome ? "💰" : "💸");
+    return CAT_ICON[cat?.name || ""] || (isIncome ? TrendingUp : TrendingDown);
   };
 
   const getCatName = (catId: string) => {
@@ -132,7 +135,7 @@ export default function HistoryScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Text style={styles.headerTitle}>Income & Expense</Text>
-          <Text style={styles.headerSub}>Track every rupee 💸</Text>
+          <Text style={styles.headerSub}>Track every rupee</Text>
         </View>
         {/* Month picker pills in header */}
         <View style={styles.monthPicker}>
@@ -229,7 +232,9 @@ export default function HistoryScreen() {
 
       {/* ── SEARCH BAR (top of list area) ────────────────────────── */}
       <View style={styles.searchBox}>
-        <Text style={styles.searchIcon}>🔍</Text>
+        <View style={styles.searchIcon}>
+          <Search size={16} color="#9CA3AF" />
+        </View>
         <TextInput
           style={styles.searchInput}
           placeholder="Search transactions..."
@@ -252,8 +257,10 @@ export default function HistoryScreen() {
             style={[styles.filterChip, filterType === f && { backgroundColor: Colors.primary }]}
             onPress={() => setFilterType(f)}
           >
+            {f === "income" && <TrendingUp size={13} color={filterType === f ? "#FFF" : "#9CA3AF"} />}
+            {f === "expense" && <TrendingDown size={13} color={filterType === f ? "#FFF" : "#9CA3AF"} />}
             <Text style={[styles.filterText, filterType === f && styles.filterTextActive]}>
-              {f === "all" ? "All" : f === "income" ? "📈 Income" : "📉 Expense"}
+              {f === "all" ? "All" : f === "income" ? "Income" : "Expense"}
             </Text>
           </TouchableOpacity>
         ))}
@@ -262,13 +269,13 @@ export default function HistoryScreen() {
           style={styles.pdfBtn}
           onPress={() => exportToPDF(filteredTransactions, categories, currency, format(globalMonth, "MMMM yyyy"))}
         >
-          <Text style={styles.pdfIcon}>📄</Text>
+          <FileText size={18} color="#FFFFFF" />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.pdfBtn}
           onPress={() => exportToCSV(filteredTransactions, categories, currency)}
         >
-          <Text style={styles.pdfIcon}>📊</Text>
+          <FileSpreadsheet size={18} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -336,9 +343,14 @@ export default function HistoryScreen() {
                       onPress={() => handleTxPress(t)}
                       activeOpacity={0.75}
                     >
-                      <View style={[styles.txIcon, { backgroundColor: isIncome ? "#DCFCE7" : "#FFF0F6" }]}>
-                        <Text style={styles.txIconText}>{getCatEmoji(t.categoryId, isIncome)}</Text>
-                      </View>
+                      {(() => {
+                        const TxIcon = getCatIcon(t.categoryId, isIncome);
+                        return (
+                          <View style={[styles.txIcon, { backgroundColor: isIncome ? "#DCFCE7" : "#FFF0F6" }]}>
+                            <TxIcon size={19} color={isIncome ? "#10B981" : Colors.primary} />
+                          </View>
+                        );
+                      })()}
                       <View style={styles.txInfo}>
                         <Text style={styles.txNote} numberOfLines={1}>{t.note || "Untitled"}</Text>
                         <Text style={styles.txCat}>{getCatName(t.categoryId)}</Text>
@@ -364,7 +376,7 @@ export default function HistoryScreen() {
         onPress={() => { setEditingTx(null); setIsModalVisible(true); }}
         activeOpacity={0.85}
       >
-        <Text style={styles.fabText}>＋</Text>
+        <Plus size={26} color="#FFF" />
       </TouchableOpacity>
 
       <AddTransactionModal
@@ -485,7 +497,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 1,
   },
-  searchIcon: { fontSize: 15 },
+  searchIcon: { alignItems: "center", justifyContent: "center" },
   searchInput: { flex: 1, fontSize: 14, color: "#FFFFFF", fontWeight: "500" },
 
   /* Filter row + PDF */
@@ -499,7 +511,10 @@ const styles = StyleSheet.create({
   filterChip: {
     flex: 1,
     paddingVertical: 8,
+    flexDirection: "row",
+    gap: 4,
     alignItems: "center",
+    justifyContent: "center",
     borderRadius: 12,
     backgroundColor: "#34343B",
     borderWidth: 1,

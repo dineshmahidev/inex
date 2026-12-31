@@ -44,6 +44,8 @@ export default function SettingsScreen() {
     exportData,
     importData,
     refresh,
+    restoreFromPersistentFolder,
+    saveToSafetyFile,
     Colors,
   } = useDatabase();
   const { t, language, setLanguage, languages } = useLanguage();
@@ -82,7 +84,13 @@ export default function SettingsScreen() {
     try {
       const uri = await requestPersistentFolder();
       if (uri) {
-        Alert.alert("Success", "Persistent backup folder set. Your data will now be mirrored there and survive app uninstall.");
+        const result = await restoreFromPersistentFolder(uri);
+        if (result.restored) {
+          Alert.alert("Old Data Restored", "Tracksy found old data in this folder and loaded it. This folder is now your backup location.");
+        } else {
+          await saveToSafetyFile();
+          Alert.alert("Success", "Persistent backup folder set. Your data will now be mirrored there and survive app uninstall.");
+        }
       } else {
         Alert.alert("Cancelled", "No folder was selected.");
       }
@@ -498,22 +506,22 @@ export default function SettingsScreen() {
                   }}>
                     <Text style={{ fontSize: 18 }}>🌐</Text>
                   </View>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: Colors.text, letterSpacing: -0.5 }}>
+                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#FFFFFF', letterSpacing: -0.5 }}>
                     {t.selectLanguage}
                   </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setIsLangModalVisible(false)}
                   style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 16,
-                    backgroundColor: '#F3F4F6',
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: 'rgba(255,255,255,0.1)',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 14, color: '#6B7280', fontWeight: '700' }}>✕</Text>
+                  <Text style={{ fontSize: 14, color: '#FFFFFF', fontWeight: '700' }}>✕</Text>
                 </TouchableOpacity>
               </View>
 
@@ -535,17 +543,17 @@ export default function SettingsScreen() {
                       padding: 16,
                       borderRadius: 16,
                       borderWidth: 1.5,
-                      borderColor: isActive ? Colors.primary : '#E5E7EB',
-                      backgroundColor: isActive ? Colors.primary + '12' : 'transparent',
+                      borderColor: isActive ? Colors.primary : 'rgba(255,255,255,0.14)',
+                      backgroundColor: isActive ? Colors.primary + '22' : 'rgba(255,255,255,0.06)',
                       marginBottom: idx < languages.length - 1 ? 10 : 0,
                     }}
                   >
                     <Text style={{ fontSize: 26 }}>{lang.flag}</Text>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: Colors.text, fontWeight: '800', fontSize: 16 }}>
+                      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>
                         {lang.nativeLabel}
                       </Text>
-                      <Text style={{ color: Colors.textMuted, fontSize: 12, fontWeight: '600', marginTop: 2 }}>
+                      <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, fontWeight: '600', marginTop: 2 }}>
                         {lang.label}
                       </Text>
                     </View>
@@ -595,13 +603,13 @@ export default function SettingsScreen() {
               >
                 <Text style={{ fontSize: 32 }}>🔒</Text>
               </View>
-              <Text style={[styles.title, { color: Colors.text }]}>
+              <Text style={[styles.title, { color: "#FFFFFF" }]}>
                 {setupStep === 1 ? t.setNewPin : t.confirmPin}
               </Text>
               <Text
                 style={[
                   styles.subtitle,
-                  { color: pinError ? "#ef4444" : Colors.textMuted },
+                  { color: pinError ? "#ef4444" : "rgba(255,255,255,0.55)" },
                 ]}
               >
                 {pinError
@@ -673,7 +681,7 @@ export default function SettingsScreen() {
                         }
                       }}
                     >
-                      <Text style={[styles.keyText, { color: Colors.text }]}>
+                      <Text style={[styles.keyText, { color: "#FFFFFF" }]}>
                         {num}
                       </Text>
                     </TouchableOpacity>
@@ -713,7 +721,7 @@ export default function SettingsScreen() {
                     }
                   }}
                 >
-                  <Text style={[styles.keyText, { color: Colors.text }]}>
+                  <Text style={[styles.keyText, { color: "#FFFFFF" }]}>
                     0
                   </Text>
                 </TouchableOpacity>

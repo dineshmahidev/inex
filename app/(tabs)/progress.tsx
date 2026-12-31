@@ -9,6 +9,7 @@ import {
   Share,
   Alert,
   Image,
+  Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDatabase, Habit } from "@/hooks/useDatabase";
@@ -54,6 +55,7 @@ export default function ProgressScreen() {
   const router = useRouter();
   const { habits, updateHabit, settings, Colors } = useDatabase();
   const [activeTab, setActiveTab] = useState<"Overview" | "Calendar" | "Stats">("Overview");
+  const [shareModalVisible, setShareModalVisible] = useState(false);
   
   // Share Ref for image capture
   const shareViewRef = useRef<any>(null);
@@ -264,16 +266,7 @@ export default function ProgressScreen() {
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    Alert.alert(
-      "📤 Share Progress",
-      "Choose how you would like to share today's habit check-in:",
-      [
-        { text: "🖼 Share as Image Card", onPress: shareProgressAsImage },
-        { text: "📄 Share as Text Report", onPress: shareProgressAsText },
-        { text: "Cancel", style: "cancel" }
-      ]
-    );
+    setShareModalVisible(true);
   };
 
   // Share today's checklist as Text
@@ -845,6 +838,73 @@ export default function ProgressScreen() {
           );
         })()}
       </View>
+
+      {/* Share Progress Popup */}
+      <Modal
+        visible={shareModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShareModalVisible(false)}
+      >
+        <View style={styles.shareOverlay}>
+          <View style={styles.shareSheet}>
+            <View style={styles.shareSheetHeader}>
+              <Text style={styles.shareSheetTitle}>Share Progress</Text>
+              <TouchableOpacity
+                onPress={() => setShareModalVisible(false)}
+                style={styles.shareSheetClose}
+              >
+                <Text style={styles.shareSheetCloseTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.shareSheetDesc}>
+              Choose how you would like to share today's habit check-in:
+            </Text>
+
+            <TouchableOpacity
+              style={styles.shareOption}
+              activeOpacity={0.8}
+              onPress={() => {
+                setShareModalVisible(false);
+                shareProgressAsImage();
+              }}
+            >
+              <View style={[styles.shareOptionIcon, { backgroundColor: `${Colors.primary}25` }]}>
+                <FontAwesome name="image" size={20} color={Colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.shareOptionTitle}>Share as Image Card</Text>
+                <Text style={styles.shareOptionSub}>Send a visual progress card</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.shareOption}
+              activeOpacity={0.8}
+              onPress={() => {
+                setShareModalVisible(false);
+                shareProgressAsText();
+              }}
+            >
+              <View style={[styles.shareOptionIcon, { backgroundColor: "rgba(139,92,246,0.25)" }]}>
+                <FontAwesome name="file-text" size={20} color="#8B5CF6" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.shareOptionTitle}>Share as Text Report</Text>
+                <Text style={styles.shareOptionSub}>Send a text list of today's habits</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.shareCancel}
+              activeOpacity={0.8}
+              onPress={() => setShareModalVisible(false)}
+            >
+              <Text style={styles.shareCancelTxt}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -903,7 +963,7 @@ const styles = StyleSheet.create({
   weekRange: { fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 4, fontWeight: "600" },
   completionBox: { alignItems: "flex-end" },
   completionPct: { fontSize: 28, fontWeight: "900", color: "#F472B6" },
-  completionLabel: { fontSize: 11, color: "#94A3B8", fontWeight: "700" },
+  completionLabel: { fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: "700" },
 
   dayStrip: {
     flexDirection: "row",
@@ -994,16 +1054,16 @@ const styles = StyleSheet.create({
   },
   habitEmoji: { fontSize: 20 },
   habitMeta: { flex: 1 },
-  habitName: { fontSize: 14, fontWeight: "800", color: "#1E293B", marginBottom: 2 },
-  habitReminder: { fontSize: 11, color: "#64748B", fontWeight: "700", marginBottom: 2 },
-  habitSub: { fontSize: 12, color: "#64748B", marginBottom: 8, fontWeight: "600" },
+  habitName: { fontSize: 14, fontWeight: "800", color: "#FFFFFF", marginBottom: 2 },
+  habitReminder: { fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: "700", marginBottom: 2 },
+  habitSub: { fontSize: 12, color: "rgba(255,255,255,0.6)", marginBottom: 8, fontWeight: "600" },
   barBg: { height: 6, backgroundColor: "#F1F5F9", borderRadius: 3, overflow: "hidden" },
   barFill: { height: "100%", borderRadius: 3 },
   pctText: { fontSize: 14, fontWeight: "900", marginLeft: 12 },
 
   emptyBox: { alignItems: "center", paddingVertical: 40, paddingHorizontal: 24 },
   emptyEmoji: { fontSize: 48, marginBottom: 12 },
-  emptyText: { fontSize: 14, color: "#64748B", textAlign: "center", lineHeight: 20, fontWeight: "600" },
+  emptyText: { fontSize: 14, color: "rgba(255,255,255,0.7)", textAlign: "center", lineHeight: 20, fontWeight: "600" },
 
   // Calendar specific styles
   tabContent: { paddingBottom: 20 },
@@ -1028,7 +1088,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 14,
   },
-  monthTitle: { fontSize: 18, fontWeight: "900", color: "#1E293B", letterSpacing: -0.3 },
+  monthTitle: { fontSize: 18, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.3 },
   monthNavBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#FFF", borderWidth: 1, borderColor: "#E2E8F0", alignItems: "center", justifyContent: "center" },
   monthNavTxt: { fontSize: 12, color: "#64748B" },
   calendarCard: {
@@ -1055,7 +1115,7 @@ const styles = StyleSheet.create({
   statusIndicator: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   statusIndicatorMissed: { backgroundColor: "#F1F5F9" },
   indicatorText: { fontSize: 11, color: "#FFF", fontWeight: "800" },
-  calendarCaption: { fontSize: 11, color: "#64748B", fontWeight: "600", textAlign: "center", marginTop: 4 },
+  calendarCaption: { fontSize: 11, color: "rgba(255,255,255,0.6)", fontWeight: "600", textAlign: "center", marginTop: 4 },
 
   // Stats tab specific styles
   statsCard: {
@@ -1269,4 +1329,75 @@ const styles = StyleSheet.create({
     color: "#FFF",
     fontWeight: "900",
   },
+
+  // Share popup
+  shareOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    justifyContent: "flex-end",
+  },
+  shareSheet: {
+    backgroundColor: "#34343B",
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 32,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
+  },
+  shareSheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  shareSheetTitle: { fontSize: 18, fontWeight: "800", color: "#FFFFFF" },
+  shareSheetClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shareSheetCloseTxt: { fontSize: 14, color: "#FFFFFF", fontWeight: "700" },
+  shareSheetDesc: {
+    fontSize: 13,
+    color: "rgba(255,255,255,0.6)",
+    marginBottom: 16,
+    lineHeight: 19,
+  },
+  shareOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+  },
+  shareOptionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shareOptionTitle: { fontSize: 14, fontWeight: "800", color: "#FFFFFF" },
+  shareOptionSub: {
+    fontSize: 12,
+    color: "rgba(255,255,255,0.55)",
+    marginTop: 2,
+  },
+  shareCancel: {
+    marginTop: 6,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    alignItems: "center",
+  },
+  shareCancelTxt: { fontSize: 14, fontWeight: "800", color: "#FFFFFF" },
 });

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tracksy",
     "slug": "flow-ledger",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/tracksy_logo.png",
     "scheme": "flowledger",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.dineshmahidev.tracksy",
-      "versionCode": 9,
+      "versionCode": 10,
       "allowBackup": true,
       "adaptiveIcon": {
         "backgroundColor": "#fcd002",

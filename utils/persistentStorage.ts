@@ -6,6 +6,9 @@ const { StorageAccessFramework } = FileSystem;
 const URI_KEY = 'tracksy_persistent_dir_uri';
 const FILE_NAME = 'tracksy_safety_backup.json';
 
+/** Parent folder where the Tracksy folder is created (outside the Android folder). */
+export const TRACKSY_PARENT_FOLDER = 'Documents';
+
 /** Folder that holds the backup on the device. */
 export const TRACKSY_FOLDER_NAME = 'Tracksy';
 
@@ -81,7 +84,9 @@ export async function requestPersistentFolder(): Promise<string | null> {
   try {
     let initial: string | null = null;
     try {
-      initial = StorageAccessFramework.getUriForDirectoryInRoot(TRACKSY_FOLDER_NAME);
+      // Open the picker in Documents so the app creates Documents/Tracksy,
+      // outside the Android folder and outside app-private storage.
+      initial = StorageAccessFramework.getUriForDirectoryInRoot(TRACKSY_PARENT_FOLDER);
     } catch {}
     const result = await StorageAccessFramework.requestDirectoryPermissionsAsync(initial);
     if (result.granted) {
@@ -125,15 +130,29 @@ export async function writePersistentBackup(data: any): Promise<boolean> {
 export async function readPersistentBackup(): Promise<any | null> {
   const dirUri = await getPersistentDirUri();
   if (!dirUri) return null;
+  return readBackupFromFolder(dirUri);
+}
+
+/** Reads the backup file from a specific folder URI (used before overwriting after reinstall). */
+export async function readBackupFromFolder(dirUri: string): Promise<any | null> {
   try {
     const fileUri = await findFileUri(dirUri);
     if (!fileUri) return null;
     const content = await FileSystem.readAsStringAsync(fileUri);
     return JSON.parse(content);
   } catch (e) {
-    console.warn('readPersistentBackup failed', e);
+    console.warn('readBackupFromFolder failed', e);
     return null;
   }
+}
+
+/** Reads the persistent backup and returns it together with the folder path. */
+export async function readPersistentBackupWithPath(): Promise<{ data: any; path: string } | null> {
+  const dirUri = await getPersistentDirUri();
+  if (!dirUri) return null;
+  const data = await readPersistentBackup();
+  if (!data) return null;
+  return { data, path: getFolderDisplayPath(dirUri) };
 }
 
 export async function clearPersistentBackup(): Promise<void> {

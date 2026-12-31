@@ -11,7 +11,7 @@ import { requestNotificationPermissions, initNotifications } from '@/utils/notif
 import { saveNotification } from '@/utils/notificationStore';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AnimatedSplash from '@/components/AnimatedSplash';
-import { Text as RNText, TextInput as RNTextInput } from 'react-native';
+import { Text as RNText, TextInput as RNTextInput, Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 
 // Apply the design-system font globally so every screen uses Plus Jakarta Sans.
 (RNText as any).defaultProps = (RNText as any).defaultProps || {};
@@ -45,7 +45,7 @@ function resolveRoute(data: Record<string, any> | undefined): string | null {
 }
 
 function AppContent() {
-  const { isLoading, Colors } = useDatabase();
+  const { isLoading, Colors, restoreNotice, clearRestoreNotice } = useDatabase();
   const [fontsLoaded, fontError] = useFonts({
     Poppins_100Thin,
     Poppins_200ExtraLight,
@@ -172,9 +172,54 @@ function AppContent() {
         <Stack.Screen name="notification-center" />
       </Stack>
       <StatusBar style="light" />
+
+      {/* Old data auto-restore notice */}
+      <Modal visible={!!restoreNotice} transparent animationType="fade" onRequestClose={clearRestoreNotice}>
+        <View style={noticeStyles.overlay}>
+          <View style={noticeStyles.card}>
+            <Text style={noticeStyles.emoji}>💾</Text>
+            <Text style={noticeStyles.title}>Old data restored</Text>
+            <Text style={noticeStyles.sub}>Tracksy found your saved backup and loaded it.</Text>
+            {!!restoreNotice?.path && (
+              <View style={noticeStyles.pathBox}>
+                <Text style={noticeStyles.pathLabel}>SAVED IN</Text>
+                <Text style={noticeStyles.pathTxt} numberOfLines={2}>{restoreNotice.path}</Text>
+              </View>
+            )}
+            {!!restoreNotice && (
+              <View style={noticeStyles.row}>
+                {restoreNotice.counts.transactions > 0 && <Text style={noticeStyles.chip}>💸 {restoreNotice.counts.transactions} transactions</Text>}
+                {restoreNotice.counts.reminders > 0 && <Text style={noticeStyles.chip}>🔔 {restoreNotice.counts.reminders} bills</Text>}
+                {restoreNotice.counts.todos > 0 && <Text style={noticeStyles.chip}>✅ {restoreNotice.counts.todos} tasks</Text>}
+                {restoreNotice.counts.habits > 0 && <Text style={noticeStyles.chip}>🔥 {restoreNotice.counts.habits} habits</Text>}
+                {restoreNotice.counts.notes > 0 && <Text style={noticeStyles.chip}>📝 {restoreNotice.counts.notes} notes</Text>}
+                {restoreNotice.counts.voiceNotes > 0 && <Text style={noticeStyles.chip}>🎙 {restoreNotice.counts.voiceNotes} voice notes</Text>}
+              </View>
+            )}
+            <TouchableOpacity style={[noticeStyles.btn, { backgroundColor: Colors.primary }]} onPress={clearRestoreNotice} activeOpacity={0.85}>
+              <Text style={noticeStyles.btnTxt}>Great, thanks</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ThemeProvider>
   );
 }
+
+const noticeStyles = StyleSheet.create({
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  card: { width: '100%', backgroundColor: '#34343B', borderRadius: 26, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', shadowColor: '#000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.4, shadowRadius: 24, elevation: 10 },
+  emoji: { fontSize: 40, marginBottom: 8 },
+  title: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3, marginBottom: 6 },
+  sub: { fontSize: 13, color: 'rgba(255,255,255,0.62)', textAlign: 'center', lineHeight: 19, marginBottom: 14 },
+  pathBox: { width: '100%', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  pathLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 1.2, color: 'rgba(255,255,255,0.45)', marginBottom: 4 },
+  pathTxt: { fontSize: 12, fontWeight: '600', color: '#FFFFFF', lineHeight: 17 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginBottom: 18 },
+  chip: { fontSize: 11, fontWeight: '700', color: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, overflow: 'hidden' },
+  btn: { width: '100%', paddingVertical: 14, borderRadius: 16, alignItems: 'center' },
+  btnTxt: { color: '#FFF', fontSize: 15, fontWeight: '800' },
+});
 
 type AppNotifType = 'reminder' | 'habit' | 'todo' | 'voice' | 'general';
 
