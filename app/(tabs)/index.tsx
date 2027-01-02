@@ -667,6 +667,7 @@ export default function TracksyHomeScreen() {
             { label: "Notes", icon: Notebook, route: "/notes", color: "#6366F1" },
             { label: "Income & Expense", icon: Wallet, route: "/(tabs)/history", color: "#059669" },
             { label: "Reminders", icon: Bell, route: "/(tabs)/reminders", color: "#F59E0B" },
+            { label: "Habit Tracker", icon: Target, route: "/(tabs)/habits", color: "#EC4899" },
           ].map((f) => {
             const Icon = f.icon;
             return (
