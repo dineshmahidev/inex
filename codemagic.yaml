@@ -13,6 +13,12 @@ workflows:
         script: npm install
       - name: Expo Prebuild
         script: npx expo prebuild --platform android
+      - name: Ensure Android 37 SDK platform
+        script: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
+          fi
       - name: Build Debug APK
         script: |
           cd android
@@ -40,6 +46,12 @@ workflows:
         script: npm install
       - name: Expo Prebuild
         script: npx expo prebuild --platform android
+      - name: Ensure Android 37 SDK platform
+        script: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
+          fi
       - name: Set up keystore
         script: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
