@@ -164,11 +164,6 @@ export default function ProgressScreen() {
     return `${fmt(weekDates[0])} – ${fmt(weekDates[6])}`;
   }, [weekDates]);
 
-  // Which week-days have any habit done
-  const weekDayDone = useMemo(() =>
-    weekDates.map((d) => habits?.some((h) => (h.logs || []).includes(d)) ?? false),
-    [habits, weekDates]
-  );
 
   // Toggle habit log for a specific date (used in Calendar tab)
   const toggleDateLog = async (habit: Habit, dateStr: string) => {
@@ -569,17 +564,6 @@ export default function ProgressScreen() {
               </View>
             </View>
 
-            {/* Day Strip */}
-            <View style={styles.dayStrip}>
-              {DAYS.map((d, i) => (
-                <View key={i} style={styles.dayCol}>
-                  <Text style={styles.dayLabel}>{d[0]}</Text>
-                  <View style={[styles.dayDot, weekDayDone[i] && { backgroundColor: Colors.primary }]}>
-                    {weekDayDone[i] && <Text style={styles.dayCheck}>✓</Text>}
-                  </View>
-                </View>
-              ))}
-            </View>
 
             {/* Today's Progress + Share */}
             <View style={styles.todayShareRow}>
